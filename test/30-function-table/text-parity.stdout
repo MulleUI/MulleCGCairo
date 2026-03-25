@@ -1,0 +1,16 @@
+textBreakWrap: count=4
+wrap0: loc=0 len=6
+wrap1: loc=6 len=5
+wrap2: loc=11 len=5
+wrap3: loc=17 len=5
+textBreakCRLF: count=4
+crlf0: loc=0 len=3
+crlf1: loc=5 len=3
+crlf2: loc=9 len=5
+crlf3: loc=15 len=4
+textBreakUTF8: count=3
+utf80: loc=0 len=7
+utf81: loc=7 len=5
+utf82: loc=15 len=2
+clearType: toggled
+Text parity operations work!

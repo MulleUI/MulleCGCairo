@@ -1,0 +1,7 @@
+glyphPositions: count=11
+glyphPositions: monotonic=OK
+textBreakLines: count=3
+row0: loc=0 len=3
+row1: loc=4 len=3
+row2: loc=8 len=3
+Text layout operations work!

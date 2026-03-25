@@ -1,0 +1,8 @@
+setStrokeLinearGradient: OK
+setFillBoxGradient: OK
+setStrokeBoxGradient: OK
+setFillRadialGradient: OK
+setStrokeRadialGradient: OK
+setFillImagePattern: OK
+setStrokeImagePattern: OK
+Gradient and pattern operations work!

@@ -1,0 +1,12 @@
+path basic ops: OK
+arcTo: OK
+arcTo zero radius: OK
+arcTo collinear: OK
+arcTo coincident: OK
+pathWinding: OK
+roundedRect: OK
+roundedRectVarying: OK
+ellipse: OK
+arc: OK
+arcRadians: OK
+Shape and path operations work!

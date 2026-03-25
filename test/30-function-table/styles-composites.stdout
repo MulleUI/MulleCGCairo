@@ -1,0 +1,13 @@
+strokeColor: OK
+lineCap: OK
+lineJoin: OK
+miterLimit: OK
+bezierTessellation: OK
+shapeAntiAlias: OK
+globalCompositeOperation: OK
+globalCompositeBlendFunc: OK
+globalCompositeBlendFuncSeparate: OK
+save/restore: OK
+reset: OK
+cancelFrame: OK
+Style and composite operations work!

@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html class="theme-green">
+
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+    <title>GCC Code Coverage Report</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <style type="text/css">
+:root {
+    font-family: sans-serif;
+    --tab_size: 4;
+}
+
+.theme-green, .theme-blue {
+    --unknown_color: lightgray;
+    --low_color: #FF6666;
+    --medium_color: #F9FD63;
+    --partial_covered_color: var(--medium_color);
+    --uncovered_color: #FF8C8C;
+    --warning_color: orangered;
+    --notTakenBranch_color: red;
+    --uncheckedDecision_color: darkorange;
+    --notTakenDecision_color: red;
+    --notInvokedCall_color: red;
+    --excluded_color: rgb(255, 241, 229);
+}
+
+.theme-green {
+    --high_color: #85E485;
+    --covered_color: #85E485;
+    --takenBranch_color: green;
+    --takenDecision_color: green;
+    --invokedCall_color: green;
+}
+
+.theme-blue {
+    --high_color: #66B4FF;
+    --covered_color: #66B4Ff;
+    --takenBranch_color: blue;
+    --takenDecision_color: blue;
+    --invokedCall_color: blue;
+}
+
+body
+{
+    color: #000000;
+    background-color: #FFFFFF;
+}
+
+h1
+{
+    text-align: center;
+    margin: 0;
+    padding-bottom: 10px;
+    font-size: 20pt;
+    font-weight: bold;
+}
+
+hr
+{
+    background-color: navy;
+    height: 2px;
+    border: 0;
+}
+
+/* Link formats: use maroon w/underlines */
+a:link
+{
+    color: navy;
+    text-decoration: underline;
+}
+a:visited
+{
+    color: maroon;
+    text-decoration: underline;
+}
+
+/*** Summary formats ***/
+
+.summary
+{
+    display: flex;
+    flex-flow: row wrap;
+    max-width: 100%;
+    justify-content: flex-start;
+}
+
+.summary > table
+{
+    flex: 1 0 7em;
+    border: 0;
+}
+
+.summary > :last-child {
+    margin-left: auto;
+}
+
+table.legend
+{
+    color: black;
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+}
+
+table.legend th[scope=row]
+{
+    font-weight: normal;
+    text-align: right;
+    white-space: nowrap;
+}
+
+table.legend td
+{
+    color: blue;
+    text-align: left;
+    white-space: nowrap;
+    padding-left: 5px;
+}
+
+table.legend td.legend
+{
+    color: black;
+    font-size: 80%;
+}
+
+table.legend td.warning_text
+{
+    color: var(--warning_color);
+}
+
+table.coverage td,
+table.coverage th
+{
+    text-align: right;
+    color: black;
+    font-weight: normal;
+    white-space: nowrap;
+    padding-left: 5px;
+    padding-right: 4px;
+}
+
+table.coverage td
+{
+    background-color: LightSteelBlue;
+}
+
+table.coverage th[scope=row]
+{
+    color: black;
+    font-weight: normal;
+    white-space: nowrap;
+}
+
+table.coverage th[scope=col]
+{
+    color: blue;
+    font-weight: normal;
+    white-space: nowrap;
+}
+
+table.legend span
+{
+    margin-right: 4px;
+    padding: 2px;
+}
+
+table.legend span.coverage-unknown,
+table.legend span.coverage-none,
+table.legend span.coverage-low,
+table.legend span.coverage-medium,
+table.legend span.coverage-high
+{
+    padding-left: 3px;
+    padding-right: 3px;
+}
+
+table.legend span.coverage-unknown,
+table.coverage td.coverage-unknown,
+table.file-list td.coverage-unknow
+{
+    background-color: var(--unknown_color) !important;
+}
+
+table.legend span.coverage-none,
+table.legend span.coverage-low,
+table.coverage td.coverage-none,
+table.coverage td.coverage-low,
+table.file-list td.coverage-none,
+table.file-list td.coverage-low
+{
+    background-color: var(--low_color) !important;
+}
+
+table.legend span.coverage-medium,
+table.coverage td.coverage-medium,
+table.file-list td.coverage-medium
+{
+    background-color: var(--medium_color) !important;
+}
+
+table.legend span.coverage-high,
+table.coverage td.coverage-high,
+table.file-list td.coverage-high
+{
+    background-color: var(--high_color) !important;
+}
+/*** End of Summary formats ***/
+/*** Meter formats ***/
+
+/* Common */
+meter {
+    -moz-appearance: none;
+
+    width: 30vw;
+    min-width: 4em;
+    max-width: 15em;
+    height: 0.75em;
+    padding: 0;
+    vertical-align: baseline;
+    margin-top: 3px;
+    /* Outer background for Mozilla */
+    background: none;
+    background-color: whitesmoke;
+}
+
+/* Webkit */
+
+meter::-webkit-meter-bar {
+    /* Outer background for Webkit */
+    background: none;
+    background-color: whitesmoke;
+    height: 0.75em;
+    border-radius: 0px;
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value
+{
+    /* Inner shadow for Webkit */
+    border: solid 1px black;
+}
+
+meter.coverage-none::-webkit-meter-optimum-value,
+meter.coverage-low::-webkit-meter-optimum-value
+{
+    background: var(--low_color);
+}
+
+meter.coverage-medium::-webkit-meter-optimum-value
+{
+    background: var(--medium_color);
+}
+
+meter.coverage-high::-webkit-meter-optimum-value
+{
+    background: var(--high_color);
+}
+
+/* Mozilla */
+
+meter::-moz-meter-bar
+{
+    box-sizing: border-box;
+}
+
+meter:-moz-meter-optimum::-moz-meter-bar,
+meter:-moz-meter-sub-optimum::-moz-meter-bar,
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar
+{
+    /* Inner shadow for Mozilla */
+    border: solid 1px black;
+}
+
+meter.coverage-none:-moz-meter-optimum::-moz-meter-bar,
+meter.coverage-low:-moz-meter-optimum::-moz-meter-bar
+{
+    background: var(--low_color);
+}
+
+meter.coverage-medium:-moz-meter-optimum::-moz-meter-bar
+{
+    background: var(--medium_color);
+}
+
+meter.coverage-high:-moz-meter-optimum::-moz-meter-bar
+{
+    background: var(--high_color);
+}
+
+/*** End of Meter formats ***/
+.file-list td, .file-list th {
+    padding: 0 10px;
+    font-weight: bold;
+}
+
+.file-list th[scope^=col]
+{
+    text-align: center;
+    color: white;
+    background-color: SteelBlue;
+    font-size: 120%;
+}
+
+.file-list th[scope=row]
+{
+    text-align: left;
+    color: black;
+    font-family: monospace;
+    font-weight: bold;
+    font-size: 110%;
+}
+
+.file-list tr > td,
+.file-list tr > th {
+    background: aliceblue;
+}
+
+.file-list tr:nth-child(even) > td,
+.file-list tr:nth-child(even) > th {
+    background: LightSteelBlue
+}
+
+.file-list tr:hover > td,
+.file-list tr:hover > th[scope=row]
+{
+    background-color: #ddd;
+}
+td.CoverValue
+{
+    text-align: right;
+    white-space: nowrap;
+}
+
+td.coveredLine,
+span.coveredLine
+{
+    background-color: var(--covered_color) !important;
+}
+
+td.partialCoveredLine,
+span.partialCoveredLine
+{
+    background-color: var(--partial_covered_color) !important;
+}
+
+td.uncoveredLine,
+span.uncoveredLine
+{
+    background-color: var(--uncovered_color) !important;
+}
+
+td.excludedLine,
+span.excludedLine
+{
+    background-color: var(--excluded_color) !important;
+}
+
+.linebranch, .linedecision, .linecall, .linecount
+{
+    font-family: monospace;
+    border-right: 1px gray solid;
+    background-color: lightgray;
+    text-align: right;
+}
+
+
+.linebranchDetails, .linedecisionDetails, .linecallDetails
+{
+    position: relative;
+}
+.linebranchSummary, .linedecisionSummary, .linecallSummary
+{
+    cursor: help;
+}
+.linebranchContents, .linedecisionContents, .linecallContents
+{
+    font-family: sans-serif;
+    font-size: small;
+    text-align: left;
+    position: absolute;
+    width: 15em;
+    padding: 1em;
+    background: white;
+    border: solid gray 1px;
+    box-shadow: 5px 5px 10px gray;
+    z-index: 1; /* show in front of the table entries */
+}
+
+.takenBranch
+{
+    color: var(--takenBranch_color) !important;
+}
+
+.notTakenBranch
+{
+    color: var(--notTakenBranch_color) !important;
+}
+
+.takenDecision
+{
+    color: var(--takenDecision_color) !important;
+}
+
+.notTakenDecision
+{
+    color: var(--notTakenDecision_color) !important;
+}
+
+.uncheckedDecision
+{
+    color: var(--uncheckedDecision_color) !important;
+}
+
+.invokedCall
+{
+    color: var(--invokedCall_color) !important;
+}
+
+.notInvokedCall
+{
+    color: var(--notInvokedCall_color) !important;
+}
+
+.src
+{
+    padding-left: 12px;
+    text-align: left;
+
+    font-family: monospace;
+    white-space: pre;
+
+    tab-size: var(--tab_size);
+    -moz-tab-size: var(--tab_size);
+}
+
+span.takenBranch,
+span.notTakenBranch,
+span.takenDecision,
+span.notTakenDecision,
+span.uncheckedDecision
+{
+    font-family: monospace;
+    font-weight: bold;
+}
+
+pre
+{
+    height : 15px;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.listOfFunctions td, .listOfFunctions th {
+    padding: 0 10px;
+}
+.listOfFunctions th
+{
+    text-align: center;
+    color: white;
+    background-color: SteelBlue;
+}
+.listOfFunctions tr > td {
+    background: aliceblue;
+}
+.listOfFunctions tr:nth-child(even) > td {
+    background: LightSteelBlue
+}
+.listOfFunctions tr:hover > td
+{
+    background-color: #ddd;
+}
+.listOfFunctions tr > td > a
+{
+    text-decoration: none;
+    color: inherit;
+}
+
+.source-line
+{
+    height : 15px;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.lineno
+{
+    background-color: #EFE383;
+    border-right: 1px solid #BBB15F;
+    text-align: right;
+    unicode-bidi: embed;
+    font-family: monospace;
+    white-space: pre;
+}
+
+.lineno > a
+{
+    text-decoration: none;
+    color: inherit;
+}
+
+.file-list
+{
+    margin: 1em auto;
+    border: 0;
+    border-spacing: 1px;
+}
+
+.file-source table
+{
+    border-spacing: 0;
+}
+
+.file-source table td,
+.file-source table th
+{
+    padding: 1px 10px;
+}
+
+.file-source table th
+{
+    font-family: monospace;
+    font-weight: bold;
+}
+
+.file-source table td:last-child
+{
+    width: 100%;
+}
+footer
+{
+    text-align: center;
+    padding-top: 3px;
+}
+
+/* pygments syntax highlighting */
+pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.hll { background-color: #ffffcc }
+.c { color: #3D7B7B; font-style: italic } /* Comment */
+.err { border: 1px solid #FF0000 } /* Error */
+.k { color: #008000; font-weight: bold } /* Keyword */
+.o { color: #666666 } /* Operator */
+.ch { color: #3D7B7B; font-style: italic } /* Comment.Hashbang */
+.cm { color: #3D7B7B; font-style: italic } /* Comment.Multiline */
+.cp { color: #9C6500 } /* Comment.Preproc */
+.cpf { color: #3D7B7B; font-style: italic } /* Comment.PreprocFile */
+.c1 { color: #3D7B7B; font-style: italic } /* Comment.Single */
+.cs { color: #3D7B7B; font-style: italic } /* Comment.Special */
+.gd { color: #A00000 } /* Generic.Deleted */
+.ge { font-style: italic } /* Generic.Emph */
+.ges { font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.gr { color: #E40000 } /* Generic.Error */
+.gh { color: #000080; font-weight: bold } /* Generic.Heading */
+.gi { color: #008400 } /* Generic.Inserted */
+.go { color: #717171 } /* Generic.Output */
+.gp { color: #000080; font-weight: bold } /* Generic.Prompt */
+.gs { font-weight: bold } /* Generic.Strong */
+.gu { color: #800080; font-weight: bold } /* Generic.Subheading */
+.gt { color: #0044DD } /* Generic.Traceback */
+.kc { color: #008000; font-weight: bold } /* Keyword.Constant */
+.kd { color: #008000; font-weight: bold } /* Keyword.Declaration */
+.kn { color: #008000; font-weight: bold } /* Keyword.Namespace */
+.kp { color: #008000 } /* Keyword.Pseudo */
+.kr { color: #008000; font-weight: bold } /* Keyword.Reserved */
+.kt { color: #B00040 } /* Keyword.Type */
+.m { color: #666666 } /* Literal.Number */
+.s { color: #BA2121 } /* Literal.String */
+.na { color: #687822 } /* Name.Attribute */
+.nb { color: #008000 } /* Name.Builtin */
+.nc { color: #0000FF; font-weight: bold } /* Name.Class */
+.no { color: #880000 } /* Name.Constant */
+.nd { color: #AA22FF } /* Name.Decorator */
+.ni { color: #717171; font-weight: bold } /* Name.Entity */
+.ne { color: #CB3F38; font-weight: bold } /* Name.Exception */
+.nf { color: #0000FF } /* Name.Function */
+.nl { color: #767600 } /* Name.Label */
+.nn { color: #0000FF; font-weight: bold } /* Name.Namespace */
+.nt { color: #008000; font-weight: bold } /* Name.Tag */
+.nv { color: #19177C } /* Name.Variable */
+.ow { color: #AA22FF; font-weight: bold } /* Operator.Word */
+.w { color: #bbbbbb } /* Text.Whitespace */
+.mb { color: #666666 } /* Literal.Number.Bin */
+.mf { color: #666666 } /* Literal.Number.Float */
+.mh { color: #666666 } /* Literal.Number.Hex */
+.mi { color: #666666 } /* Literal.Number.Integer */
+.mo { color: #666666 } /* Literal.Number.Oct */
+.sa { color: #BA2121 } /* Literal.String.Affix */
+.sb { color: #BA2121 } /* Literal.String.Backtick */
+.sc { color: #BA2121 } /* Literal.String.Char */
+.dl { color: #BA2121 } /* Literal.String.Delimiter */
+.sd { color: #BA2121; font-style: italic } /* Literal.String.Doc */
+.s2 { color: #BA2121 } /* Literal.String.Double */
+.se { color: #AA5D1F; font-weight: bold } /* Literal.String.Escape */
+.sh { color: #BA2121 } /* Literal.String.Heredoc */
+.si { color: #A45A77; font-weight: bold } /* Literal.String.Interpol */
+.sx { color: #008000 } /* Literal.String.Other */
+.sr { color: #A45A77 } /* Literal.String.Regex */
+.s1 { color: #BA2121 } /* Literal.String.Single */
+.ss { color: #19177C } /* Literal.String.Symbol */
+.bp { color: #008000 } /* Name.Builtin.Pseudo */
+.fm { color: #0000FF } /* Name.Function.Magic */
+.vc { color: #19177C } /* Name.Variable.Class */
+.vg { color: #19177C } /* Name.Variable.Global */
+.vi { color: #19177C } /* Name.Variable.Instance */
+.vm { color: #19177C } /* Name.Variable.Magic */
+.il { color: #666666 } /* Literal.Number.Integer.Long */
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>GCC Code Coverage Report</h1>
+
+      <hr/>
+
+      <div class="summary">
+<div>
+  <table class="legend">
+    <tr>
+      <th scope="row">Directory:</th>
+      <td>./</td>
+    </tr>
+    <tr>
+      <th scope="row">Date:</th>
+      <td>2026-03-25 16:05:41</td>
+    </tr>
+  </table>
+</div>
+
+<div>
+  <table class="coverage">
+    <tr>
+      <th></th>
+      <th scope="col">Exec</th>
+      <th scope="col">Total</th>
+      <th scope="col">Coverage</th>
+    </tr>
+    <tr>
+      <th scope="row">Lines:</th>
+      <td>1367</td>
+      <td>1726</td>
+      <td class="coverage-medium">79.2%</td>
+    </tr>
+    <tr>
+      <th scope="row">Functions:</th>
+      <td>144</td>
+      <td>154</td>
+      <td class="coverage-high">93.5%</td>
+    </tr>
+    <tr>
+      <th scope="row">Branches:</th>
+      <td>487</td>
+      <td>875</td>
+      <td class="coverage-low">55.7%</td>
+    </tr>
+  </table>
+</div>
+      </div>
+
+      <hr/>
+    </header>
+
+    <nav>
+    </nav>
+
+    <main>
+<table class="listOfFunctions">
+  <tr>
+    <th>Function (File:Line)</th>
+    <th>Call count</th>
+    <th>Block coverage</th>
+  </tr>
+  <tr><td><a href="coverage.MulleObjCDeps+MulleCGCairo.m.0f37aeac723324af0c2d54945875851d.html#l13">+[MulleObjCDeps(MulleCGCairo) dependencies] (generic/MulleObjCDeps+MulleCGCairo.m:13)</a></td><td>called 20 times, returned 20 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l109">-[CGContext(cairo) _finalizeNanoVG] (MulleCGCairo.m:109)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l74">-[CGContext(cairo) _initNanoVGWithGraphicsOptions:] (MulleCGCairo.m:74)</a></td><td>called 1 time, returned 1 time</td><td>62.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l144">-[CGContext(cairoTexture) deleteGPUFramebuffer:] (MulleCGCairo.m:144)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l127">-[CGContext(cairoTexture) deleteGPUFramebuffers] (MulleCGCairo.m:127)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l132">-[CGContext(cairoTexture) deleteTextureID:] (MulleCGCairo.m:132)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l122">-[CGContext(cairoTexture) deleteTextureIDs] (MulleCGCairo.m:122)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l138">-[CGContext(cairoTexture) forgetTextureID:] (MulleCGCairo.m:138)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l53">-[MulleCGCairo dealloc] (MulleCGCairo.m:53)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l40">-[MulleCGCairo finalize] (MulleCGCairo.m:40)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.MulleCGCairo.m.28eceda6c7b916618c9633c5539260fb.html#l16">-[MulleCGCairo init] (MulleCGCairo.m:16)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l283">_active_cr (cairo-specific/CGFunctionTable+cairo.m:283)</a></td><td>called 693 times, returned 693 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1983">_addCGPath (cairo-specific/CGFunctionTable+cairo.m:1983)</a></td><td>called 1 time, returned 1 time</td><td>62.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2380">_addFallbackFont (cairo-specific/CGFunctionTable+cairo.m:2380)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2355">_addFallbackFontId (cairo-specific/CGFunctionTable+cairo.m:2355)</a></td><td>called 2 times, returned 2 times</td><td>64.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1085">_append_font_fallback (cairo-specific/CGFunctionTable+cairo.m:1085)</a></td><td>called 2 times, returned 2 times</td><td>47.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l909">_apply_text_antialias (cairo-specific/CGFunctionTable+cairo.m:909)</a></td><td>called 20 times, returned 20 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1828">_arc (cairo-specific/CGFunctionTable+cairo.m:1828)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1834">_arcRadians (cairo-specific/CGFunctionTable+cairo.m:1834)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1657">_arcTo (cairo-specific/CGFunctionTable+cairo.m:1657)</a></td><td>called 4 times, returned 4 times</td><td>72.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1226">_attach_font_face_from_file (cairo-specific/CGFunctionTable+cairo.m:1226)</a></td><td>called 3 times, returned 3 times</td><td>62.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1251">_attach_font_face_from_memory (cairo-specific/CGFunctionTable+cairo.m:1251)</a></td><td>called 1 time, returned 1 time</td><td>57.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1340">_beginFrame (cairo-specific/CGFunctionTable+cairo.m:1340)</a></td><td>called 7 times, returned 7 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1616">_beginPath (cairo-specific/CGFunctionTable+cairo.m:1616)</a></td><td>called 30 times, returned 30 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1886">_bezierTessellation (cairo-specific/CGFunctionTable+cairo.m:1886)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1634">_bezierTo (cairo-specific/CGFunctionTable+cairo.m:1634)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3221">_bindDrawFramebuffer (cairo-specific/CGFunctionTable+cairo.m:3221)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3202">_bindFramebuffer (cairo-specific/CGFunctionTable+cairo.m:3202)</a></td><td>called 3 times, returned 3 times</td><td>86.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l486">_blend_to_operator (cairo-specific/CGFunctionTable+cairo.m:486)</a></td><td>called 7 times, returned 7 times</td><td>59.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l434">_box_gradient (cairo-specific/CGFunctionTable+cairo.m:434)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1352">_cancelFrame (cairo-specific/CGFunctionTable+cairo.m:1352)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l124">_clamp01 (cairo-specific/CGFunctionTable+cairo.m:124)</a></td><td>called 88 times, returned 88 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2571">_clearType (cairo-specific/CGFunctionTable+cairo.m:2571)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1114">_clear_font_fallbacks (cairo-specific/CGFunctionTable+cairo.m:1114)</a></td><td>called 2 times, returned 2 times</td><td>88.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1755">_closePath (cairo-specific/CGFunctionTable+cairo.m:1755)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l466">_composite_to_operator (cairo-specific/CGFunctionTable+cairo.m:466)</a></td><td>called 12 times, returned 12 times</td><td>86.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l771">_compute_text_anchor (cairo-specific/CGFunctionTable+cairo.m:771)</a></td><td>called 11 times, returned 11 times</td><td>68.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l622">_copy_rgba_to_surface (cairo-specific/CGFunctionTable+cairo.m:622)</a></td><td>called 3 times, returned 3 times</td><td>93.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2300">_createFont (cairo-specific/CGFunctionTable+cairo.m:2300)</a></td><td>called 3 times, returned 3 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2318">_createFontMem (cairo-specific/CGFunctionTable+cairo.m:2318)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3125">_createFramebuffer (cairo-specific/CGFunctionTable+cairo.m:3125)</a></td><td>called 1 time, returned 1 time</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1506">_createImage (cairo-specific/CGFunctionTable+cairo.m:1506)</a></td><td>called 1 time, returned 1 time</td><td>71.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1526">_createImageMem (cairo-specific/CGFunctionTable+cairo.m:1526)</a></td><td>called 1 time, returned 1 time</td><td>71.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1549">_createImageRGBA (cairo-specific/CGFunctionTable+cairo.m:1549)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l508">_cross (cairo-specific/CGFunctionTable+cairo.m:508)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1445">_currentTransform (cairo-specific/CGFunctionTable+cairo.m:1445)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3167">_deleteFramebuffer (cairo-specific/CGFunctionTable+cairo.m:3167)</a></td><td>called 1 time, returned 1 time</td><td>73.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1601">_deleteImage (cairo-specific/CGFunctionTable+cairo.m:1601)</a></td><td>called 4 times, returned 4 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l602">_delete_image (cairo-specific/CGFunctionTable+cairo.m:602)</a></td><td>called 4 times, returned 4 times</td><td>86.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l151">_destroy_state (cairo-specific/CGFunctionTable+cairo.m:151)</a></td><td>called 15 times, returned 15 times</td><td>56.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l502">_dot (cairo-specific/CGFunctionTable+cairo.m:502)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1815">_ellipse (cairo-specific/CGFunctionTable+cairo.m:1815)</a></td><td>called 1 time, returned 1 time</td><td>80.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1357">_endFrame (cairo-specific/CGFunctionTable+cairo.m:1357)</a></td><td>called 5 times, returned 5 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l261">_ensure_ft_library (cairo-specific/CGFunctionTable+cairo.m:261)</a></td><td>called 4 times, returned 4 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1843">_fill (cairo-specific/CGFunctionTable+cairo.m:1843)</a></td><td>called 16 times, returned 16 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1860">_fillColor (cairo-specific/CGFunctionTable+cairo.m:1860)</a></td><td>called 6 times, returned 6 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2343">_findFont (cairo-specific/CGFunctionTable+cairo.m:2343)</a></td><td>called 3 times, returned 3 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l926">_find_font_by_id (cairo-specific/CGFunctionTable+cairo.m:926)</a></td><td>called 30 times, returned 30 times</td><td>91.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l937">_find_font_by_name (cairo-specific/CGFunctionTable+cairo.m:937)</a></td><td>called 8 times, returned 8 times</td><td>86.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3114">_find_framebuffer (cairo-specific/CGFunctionTable+cairo.m:3114)</a></td><td>called 1 time, returned 1 time</td><td>64.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l543">_find_image (cairo-specific/CGFunctionTable+cairo.m:543)</a></td><td>called 9 times, returned 9 times</td><td>73.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2455">_fontBlur (cairo-specific/CGFunctionTable+cairo.m:2455)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2521">_fontFace (cairo-specific/CGFunctionTable+cairo.m:2521)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2495">_fontFaceId (cairo-specific/CGFunctionTable+cairo.m:2495)</a></td><td>called 2 times, returned 2 times</td><td>70.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2433">_fontSize (cairo-specific/CGFunctionTable+cairo.m:2433)</a></td><td>called 5 times, returned 5 times</td><td>70.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1132">_font_for_text (cairo-specific/CGFunctionTable+cairo.m:1132)</a></td><td>called 18 times, returned 18 times</td><td>50.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l964">_font_has_glyph_coverage (cairo-specific/CGFunctionTable+cairo.m:964)</a></td><td>called 3 times, returned 3 times</td><td>81.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3227">_framebufferTextureID (cairo-specific/CGFunctionTable+cairo.m:3227)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3084">_getFontHandle (cairo-specific/CGFunctionTable+cairo.m:3084)</a></td><td>called 1 time, returned 1 time</td><td>80.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1936">_globalAlpha (cairo-specific/CGFunctionTable+cairo.m:1936)</a></td><td>called 5 times, returned 5 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1400">_globalCompositeBlendFunc (cairo-specific/CGFunctionTable+cairo.m:1400)</a></td><td>called 5 times, returned 5 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1406">_globalCompositeBlendFuncSeparate (cairo-specific/CGFunctionTable+cairo.m:1406)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1394">_globalCompositeOperation (cairo-specific/CGFunctionTable+cairo.m:1394)</a></td><td>called 12 times, returned 12 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1072">_has_font_fallback (cairo-specific/CGFunctionTable+cairo.m:1072)</a></td><td>called 2 times, returned 2 times</td><td>55.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l950">_has_non_ascii (cairo-specific/CGFunctionTable+cairo.m:950)</a></td><td>called 11 times, returned 11 times</td><td>90.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1584">_imageSize (cairo-specific/CGFunctionTable+cairo.m:1584)</a></td><td>called 1 time, returned 1 time</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l724">_image_pattern (cairo-specific/CGFunctionTable+cairo.m:724)</a></td><td>called 3 times, returned 3 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1966">_intersectScissor (cairo-specific/CGFunctionTable+cairo.m:1966)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l812">_is_ascii_space (cairo-specific/CGFunctionTable+cairo.m:812)</a></td><td>called 65 times, returned 65 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l819">_is_line_break_char (cairo-specific/CGFunctionTable+cairo.m:819)</a></td><td>called 148 times, returned 148 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l825">_is_wrap_break_char (cairo-specific/CGFunctionTable+cairo.m:825)</a></td><td>called 110 times, returned 110 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l514">_length (cairo-specific/CGFunctionTable+cairo.m:514)</a></td><td>called 10 times, returned 10 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1905">_lineCap (cairo-specific/CGFunctionTable+cairo.m:1905)</a></td><td>called 3 times, returned 3 times</td><td>71.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1921">_lineJoin (cairo-specific/CGFunctionTable+cairo.m:1921)</a></td><td>called 3 times, returned 3 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1628">_lineTo (cairo-specific/CGFunctionTable+cairo.m:1628)</a></td><td>called 11 times, returned 11 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l372">_linear_gradient (cairo-specific/CGFunctionTable+cairo.m:372)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1893">_miterLimit (cairo-specific/CGFunctionTable+cairo.m:1893)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1622">_moveTo (cairo-specific/CGFunctionTable+cairo.m:1622)</a></td><td>called 11 times, returned 11 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l520">_normalize (cairo-specific/CGFunctionTable+cairo.m:520)</a></td><td>called 6 times, returned 6 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1761">_pathWinding (cairo-specific/CGFunctionTable+cairo.m:1761)</a></td><td>called 2 times, returned 2 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l531">_pixel_size (cairo-specific/CGFunctionTable+cairo.m:531)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l305">_pop_save (cairo-specific/CGFunctionTable+cairo.m:305)</a></td><td>called 7 times, returned 7 times</td><td>80.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l294">_push_save (cairo-specific/CGFunctionTable+cairo.m:294)</a></td><td>called 8 times, returned 8 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1640">_quadTo (cairo-specific/CGFunctionTable+cairo.m:1640)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l395">_radial_gradient (cairo-specific/CGFunctionTable+cairo.m:395)</a></td><td>called 5 times, returned 5 times</td><td>60.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l706">_read_png_stream (cairo-specific/CGFunctionTable+cairo.m:706)</a></td><td>called 9 times, returned 9 times</td><td>80.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1773">_rect (cairo-specific/CGFunctionTable+cairo.m:1773)</a></td><td>called 17 times, returned 17 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1188">_register_font (cairo-specific/CGFunctionTable+cairo.m:1188)</a></td><td>called 4 times, returned 4 times</td><td>74.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l568">_register_image (cairo-specific/CGFunctionTable+cairo.m:568)</a></td><td>called 4 times, returned 4 times</td><td>64.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l275">_replace_pattern (cairo-specific/CGFunctionTable+cairo.m:275)</a></td><td>called 18 times, returned 18 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1379">_reset (cairo-specific/CGFunctionTable+cairo.m:1379)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2413">_resetFallbackFonts (cairo-specific/CGFunctionTable+cairo.m:2413)</a></td><td>called 1 time, returned 1 time</td><td>71.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2391">_resetFallbackFontsId (cairo-specific/CGFunctionTable+cairo.m:2391)</a></td><td>called 1 time, returned 1 time</td><td>45.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1973">_resetScissor (cairo-specific/CGFunctionTable+cairo.m:1973)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1421">_resetTransform (cairo-specific/CGFunctionTable+cairo.m:1421)</a></td><td>called 4 times, returned 4 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1374">_restore (cairo-specific/CGFunctionTable+cairo.m:1374)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1470">_rotate (cairo-specific/CGFunctionTable+cairo.m:1470)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1779">_roundedRect (cairo-specific/CGFunctionTable+cairo.m:1779)</a></td><td>called 2 times, returned 2 times</td><td>62.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1807">_roundedRectVarying (cairo-specific/CGFunctionTable+cairo.m:1807)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1369">_save (cairo-specific/CGFunctionTable+cairo.m:1369)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1476">_scale (cairo-specific/CGFunctionTable+cairo.m:1476)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1958">_scissor (cairo-specific/CGFunctionTable+cairo.m:1958)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1163">_select_font_for_text (cairo-specific/CGFunctionTable+cairo.m:1163)</a></td><td>called 18 times, returned 18 times</td><td>82.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2158">_setFillBoxGradient (cairo-specific/CGFunctionTable+cairo.m:2158)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2246">_setFillImagePattern (cairo-specific/CGFunctionTable+cairo.m:2246)</a></td><td>called 2 times, returned 2 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2116">_setFillLinearGradient (cairo-specific/CGFunctionTable+cairo.m:2116)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2204">_setFillRadialGradient (cairo-specific/CGFunctionTable+cairo.m:2204)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2181">_setStrokeBoxGradient (cairo-specific/CGFunctionTable+cairo.m:2181)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2271">_setStrokeImagePattern (cairo-specific/CGFunctionTable+cairo.m:2271)</a></td><td>called 1 time, returned 1 time</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2137">_setStrokeLinearGradient (cairo-specific/CGFunctionTable+cairo.m:2137)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2225">_setStrokeRadialGradient (cairo-specific/CGFunctionTable+cairo.m:2225)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l324">_set_fill_source (cairo-specific/CGFunctionTable+cairo.m:324)</a></td><td>called 16 times, returned 16 times</td><td>83.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l348">_set_stroke_source (cairo-specific/CGFunctionTable+cairo.m:348)</a></td><td>called 17 times, returned 17 times</td><td>83.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1948">_shapeAntiAlias (cairo-specific/CGFunctionTable+cairo.m:1948)</a></td><td>called 3 times, returned 3 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1482">_skewX (cairo-specific/CGFunctionTable+cairo.m:1482)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1492">_skewY (cairo-specific/CGFunctionTable+cairo.m:1492)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l215">_state (cairo-specific/CGFunctionTable+cairo.m:215)</a></td><td>called 861 times, returned 861 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l134">_strdup0 (cairo-specific/CGFunctionTable+cairo.m:134)</a></td><td>called 7 times, returned 7 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1850">_stroke (cairo-specific/CGFunctionTable+cairo.m:1850)</a></td><td>called 17 times, returned 17 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1873">_strokeColor (cairo-specific/CGFunctionTable+cairo.m:1873)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1899">_strokeWidth (cairo-specific/CGFunctionTable+cairo.m:1899)</a></td><td>called 4 times, returned 4 times</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l683">_surface_from_rgba (cairo-specific/CGFunctionTable+cairo.m:683)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2585">_text (cairo-specific/CGFunctionTable+cairo.m:2585)</a></td><td>called 7 times, returned 7 times</td><td>82.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2484">_textAlign (cairo-specific/CGFunctionTable+cairo.m:2484)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2560">_textBackgroundColor (cairo-specific/CGFunctionTable+cairo.m:2560)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2665">_textBounds (cairo-specific/CGFunctionTable+cairo.m:2665)</a></td><td>called 4 times, returned 4 times</td><td>82.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2627">_textBox (cairo-specific/CGFunctionTable+cairo.m:2627)</a></td><td>called 1 time, returned 1 time</td><td>59.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2714">_textBoxBounds (cairo-specific/CGFunctionTable+cairo.m:2714)</a></td><td>called 1 time, returned 1 time</td><td>64.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2905">_textBreakLines (cairo-specific/CGFunctionTable+cairo.m:2905)</a></td><td>called 6 times, returned 6 times</td><td>88.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2549">_textColor (cairo-specific/CGFunctionTable+cairo.m:2549)</a></td><td>called 2 times, returned 2 times</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2773">_textGlyphPositions (cairo-specific/CGFunctionTable+cairo.m:2773)</a></td><td>called 1 time, returned 1 time</td><td>79.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2462">_textLetterSpacing (cairo-specific/CGFunctionTable+cairo.m:2462)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2473">_textLineHeight (cairo-specific/CGFunctionTable+cairo.m:2473)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3072">_textMetrics (cairo-specific/CGFunctionTable+cairo.m:3072)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l2705">_textVisualBounds (cairo-specific/CGFunctionTable+cairo.m:2705)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1313">_text_extents_slice (cairo-specific/CGFunctionTable+cairo.m:1313)</a></td><td>called 130 times, returned 130 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l3100">_trace (cairo-specific/CGFunctionTable+cairo.m:3100)</a></td><td>not called</td><td>0.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1427">_transform (cairo-specific/CGFunctionTable+cairo.m:1427)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1464">_translate (cairo-specific/CGFunctionTable+cairo.m:1464)</a></td><td>called 1 time, returned 1 time</td><td>100.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l1567">_updateImage (cairo-specific/CGFunctionTable+cairo.m:1567)</a></td><td>called 1 time, returned 1 time</td><td>75.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l798">_utf8_char_length (cairo-specific/CGFunctionTable+cairo.m:798)</a></td><td>called 127 times, returned 127 times</td><td>60.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l861">_utf8_horizontal_space_length (cairo-specific/CGFunctionTable+cairo.m:861)</a></td><td>called 40 times, returned 40 times</td><td>67.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l831">_utf8_line_break_length (cairo-specific/CGFunctionTable+cairo.m:831)</a></td><td>called 148 times, returned 148 times</td><td>86.0%</td></tr>
+  <tr><td><a href="coverage.CGFunctionTable+cairo.m.b05bc193400cfb62a529ca75deafa115.html#l879">_utf8_wrap_break_length (cairo-specific/CGFunctionTable+cairo.m:879)</a></td><td>called 110 times, returned 110 times</td><td>80.0%</td></tr>
+</table>
+
+      <hr/>
+    </main>
+
+    <footer>
+      Generated by: <a href="http://gcovr.com/en/7.0">GCOVR (Version 7.0)</a>
+    </footer>
+  </body>
+</html>

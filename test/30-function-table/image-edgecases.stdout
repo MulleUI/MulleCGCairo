@@ -1,0 +1,7 @@
+createImage null: OK
+createImage empty: OK
+createImageMem null: OK
+createImageRGBA zero-size: OK
+imageSize invalid: OK
+update/delete invalid: OK
+Image edge cases work!

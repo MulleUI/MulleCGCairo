@@ -1,0 +1,7 @@
+createImageRGBA/imageSize: OK
+updateImage: OK
+imagePattern: OK
+createImageMem: OK
+createImage: OK
+deleteImage: OK
+Image operations work!

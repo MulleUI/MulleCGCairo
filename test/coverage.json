@@ -1,0 +1,51 @@
+{
+    "branch_covered": 427,
+    "branch_percent": 48.8,
+    "branch_total": 875,
+    "files": [
+        {
+            "branch_covered": 423,
+            "branch_percent": 48.8,
+            "branch_total": 867,
+            "filename": "cairo-specific/CGFunctionTable+cairo.m",
+            "function_covered": 100,
+            "function_percent": 69.9,
+            "function_total": 143,
+            "line_covered": 1070,
+            "line_percent": 63.7,
+            "line_total": 1680
+        },
+        {
+            "branch_covered": 0,
+            "branch_percent": null,
+            "branch_total": 0,
+            "filename": "generic/MulleObjCDeps+MulleCGCairo.m",
+            "function_covered": 1,
+            "function_percent": 100.0,
+            "function_total": 1,
+            "line_covered": 2,
+            "line_percent": 100.0,
+            "line_total": 2
+        },
+        {
+            "branch_covered": 4,
+            "branch_percent": 50.0,
+            "branch_total": 8,
+            "filename": "MulleCGCairo.m",
+            "function_covered": 7,
+            "function_percent": 70.0,
+            "function_total": 10,
+            "line_covered": 29,
+            "line_percent": 65.9,
+            "line_total": 44
+        }
+    ],
+    "function_covered": 108,
+    "function_percent": 70.1,
+    "function_total": 154,
+    "gcovr/summary_format_version": "0.5",
+    "line_covered": 1101,
+    "line_percent": 63.8,
+    "line_total": 1726,
+    "root": "../src"
+}

@@ -1,0 +1,6 @@
+createFramebuffer: OK
+framebufferTextureID: -1
+bindFramebuffer: OK
+defaultFramebuffer: OK
+deleteFramebuffer: OK
+CPU backend framebuffer operations work!

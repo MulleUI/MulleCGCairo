@@ -1,0 +1,3 @@
+MulleCG;${MULLE_CG_NODETYPE:-tar};no-singlephase;6D289233-9968-4BCA-AF09-70949F485D65;${MULLE_CG_URL:-https://github.com/MulleUI/MulleCG/archive/${MULLE_TAG}.tar.gz};${MULLE_CG_BRANCH};${MULLE_CG_TAG:-latest};;
+mulle-objc-list;${MULLE_OBJC_LIST_NODETYPE:-tar};no-all-load,no-bequeath,no-cmake-inherit,no-header,no-link;AB5586FB-B21D-4069-B56C-9F438538A3C5;${MULLE_OBJC_LIST_URL:-https://github.com/mulle-objc/mulle-objc-list/archive/${MULLE_TAG}.tar.gz};${MULLE_OBJC_LIST_BRANCH};${MULLE_OBJC_LIST_TAG:-latest};;
+cairo;none;no-build,no-cmake-inherit,no-delete,no-dependency,no-fs,no-import,no-public,no-share,no-update;53355A0B-F182-428A-8A31-35EA8762DDD0;;;;;include=cairo/cairo.h
