@@ -26,15 +26,15 @@ int main( int argc, char *argv[])
    surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 280, 140);
    cr = cairo_create( surface);
 
-   if( ! CGCairoFunctionTable.textBreakLines || ! CGCairoFunctionTable.clearType)
+   if( ! CGCairoFontFunctionTable.textBreakLines || ! CGCairoFontFunctionTable.clearType)
    {
       printf( "textParity: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   CGCairoFunctionTable.fontSize( cr, 14.0);
-   CGCairoFunctionTable.clearType( cr, 0);
-   n1 = CGCairoFunctionTable.textBreakLines( cr,
+   CGCairoFontFunctionTable.fontSize( cr, 14.0);
+   CGCairoFontFunctionTable.clearType( cr, 0);
+   n1 = CGCairoFontFunctionTable.textBreakLines( cr,
                                              text1,
                                              (size_t) -1,
                                              55.0,
@@ -53,8 +53,8 @@ int main( int argc, char *argv[])
               (unsigned int) rows[ i].range.location,
               (unsigned int) rows[ i].range.length);
 
-   CGCairoFunctionTable.clearType( cr, 1);
-   n2 = CGCairoFunctionTable.textBreakLines( cr,
+   CGCairoFontFunctionTable.clearType( cr, 1);
+   n2 = CGCairoFontFunctionTable.textBreakLines( cr,
                                              text2,
                                              (size_t) -1,
                                              200.0,
@@ -73,7 +73,7 @@ int main( int argc, char *argv[])
               (unsigned int) rows[ i].range.location,
               (unsigned int) rows[ i].range.length);
 
-   n3 = CGCairoFunctionTable.textBreakLines( cr,
+   n3 = CGCairoFontFunctionTable.textBreakLines( cr,
                                              text3,
                                              (size_t) -1,
                                              55.0,

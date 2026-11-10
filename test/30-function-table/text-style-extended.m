@@ -25,40 +25,40 @@ int main( int argc, char *argv[])
    surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 220, 120);
    cr = cairo_create( surface);
 
-   if( ! CGCairoFunctionTable.createFont ||
-       ! CGCairoFunctionTable.fontFace ||
-       ! CGCairoFunctionTable.fontBlur ||
-       ! CGCairoFunctionTable.textLetterSpacing ||
-       ! CGCairoFunctionTable.textAlign ||
-       ! CGCairoFunctionTable.textBackgroundColor ||
-       ! CGCairoFunctionTable.textVisualBounds ||
+   if( ! CGCairoFontFunctionTable.createFont ||
+       ! CGCairoFontFunctionTable.fontFace ||
+       ! CGCairoFontFunctionTable.fontBlur ||
+       ! CGCairoFontFunctionTable.textLetterSpacing ||
+       ! CGCairoFontFunctionTable.textAlign ||
+       ! CGCairoFontFunctionTable.textBackgroundColor ||
+       ! CGCairoFontFunctionTable.textVisualBounds ||
        ! CGCairoFunctionTable.trace)
    {
       printf( "textStyleExtended: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   sans_id = CGCairoFunctionTable.createFont( cr, "Sans", "unused");
-   serif_id = CGCairoFunctionTable.createFont( cr, "Serif", "unused");
+   sans_id = CGCairoFontFunctionTable.createFont( cr, "Sans", "unused");
+   serif_id = CGCairoFontFunctionTable.createFont( cr, "Serif", "unused");
    if( sans_id == CGFontIDInvalid || serif_id == CGFontIDInvalid)
    {
       printf( "fontSetup: FAILED\n");
       return( 1);
    }
 
-   CGCairoFunctionTable.fontSize( cr, 16.0);
-   CGCairoFunctionTable.fontFace( cr, "Serif");
-   CGCairoFunctionTable.fontBlur( cr, 1.0);
-   CGCairoFunctionTable.textLetterSpacing( cr, 1.5);
-   CGCairoFunctionTable.textAlign( cr, CGTextAlignCenter | CGTextAlignTop);
-   CGCairoFunctionTable.textBackgroundColor( cr, CGColorMake( 0.2, 0.2, 0.2, 0.8));
-   CGCairoFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
+   CGCairoFontFunctionTable.fontSize( cr, 16.0);
+   CGCairoFontFunctionTable.fontFace( cr, "Serif");
+   CGCairoFontFunctionTable.fontBlur( cr, 1.0);
+   CGCairoFontFunctionTable.textLetterSpacing( cr, 1.5);
+   CGCairoFontFunctionTable.textAlign( cr, CGTextAlignCenter | CGTextAlignTop);
+   CGCairoFontFunctionTable.textBackgroundColor( cr, CGColorMake( 0.2, 0.2, 0.2, 0.8));
+   CGCairoFontFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
 
-   info = CGCairoFunctionTable.textBounds( cr,
+   info = CGCairoFontFunctionTable.textBounds( cr,
                                            CGPointMake( 110.0, 30.0),
                                            "Style",
                                            (size_t) -1);
-   visual = CGCairoFunctionTable.textVisualBounds( cr,
+   visual = CGCairoFontFunctionTable.textVisualBounds( cr,
                                                    CGPointMake( 110.0, 30.0),
                                                    "Style",
                                                    (size_t) -1);
@@ -69,7 +69,7 @@ int main( int argc, char *argv[])
    }
    printf( "textBoundsVisual: OK\n");
 
-   CGCairoFunctionTable.text( cr, CGPointMake( 110.0, 60.0), "Style", (size_t) -1);
+   CGCairoFontFunctionTable.text( cr, CGPointMake( 110.0, 60.0), "Style", (size_t) -1);
    printf( "textStyleSetters: OK\n");
 
    fp = tmpfile();

@@ -32,96 +32,47 @@ include( IDESupport OPTIONAL)
 # Find Cairo via pkg-config
 find_package( PkgConfig REQUIRED)
 pkg_check_modules( CAIRO REQUIRED cairo)
-pkg_check_modules( FREETYPE REQUIRED freetype2)
 message( STATUS "Cairo found: ${CAIRO_LIBRARIES}")
 message( STATUS "Cairo include dirs: ${CAIRO_INCLUDE_DIRS}")
-message( STATUS "FreeType found: ${FREETYPE_LIBRARIES}")
-message( STATUS "FreeType include dirs: ${FREETYPE_INCLUDE_DIRS}")
 
 
-if( "${MULLE_PROJECT_TYPE}" STREQUAL "Executable")
+if( HEADER_PHASE)
+   install( FILES ${INSTALL_PUBLIC_HEADERS}  DESTINATION "include/${PROJECT_NAME}")
+   install( FILES ${INSTALL_PRIVATE_HEADERS} DESTINATION "include/${PROJECT_NAME}")
+   install( FILES ${INSTALL_CMAKE_INCLUDES}  DESTINATION "include/${PROJECT_NAME}/cmake")
 
-   ### Executable
-
-   include( Dependencies)
-   include( Executable)
-
-   # use EXECUTABLE_COMPILE_TARGET for compiler options
-   target_compile_definitions( "${EXECUTABLE_COMPILE_TARGET}" PUBLIC)
-   target_compile_options( "${EXECUTABLE_COMPILE_TARGET}" PUBLIC)
-   # use EXECUTABLE_LINK_TARGET for linker options
-   if( LINK_PHASE)
-      target_link_options( "${EXECUTABLE_LINK_TARGET}" PUBLIC)
+   # short cut out
+   if( NOT COMPILE_PHASE AND NOT LINK_PHASE)
+      return()
    endif()
-
-   include( InstallExecutable)
-
-   # only for Executable
-   include( Motd OPTIONAL)
-
-
-elseif( "${MULLE_PROJECT_TYPE}" STREQUAL "Framework")
-
-   ### Framework
-
-   if( LINK_PHASE)
-      include( Dependencies)
-   endif()
-
-   include( Framework)
-   include( InstallFramework)
-
-elseif( "${MULLE_PROJECT_TYPE}" STREQUAL "Library")
-
-   ### Library
-
-   if( HEADER_PHASE)
-      install( FILES ${INSTALL_PUBLIC_HEADERS}  DESTINATION "include/${PROJECT_NAME}")
-      install( FILES ${INSTALL_PRIVATE_HEADERS} DESTINATION "include/${PROJECT_NAME}")
-      install( FILES ${INSTALL_CMAKE_INCLUDES}  DESTINATION "include/${PROJECT_NAME}/cmake")
-
-      # short cut out
-      if( NOT COMPILE_PHASE AND NOT LINK_PHASE)
-         return()
-      endif()
-   endif()
-
-   if( LINK_PHASE)
-      include( Dependencies OPTIONAL)
-   endif()
-
-   include( Library)
-
-   # use LIBRARY_COMPILE_TARGET for compiler options
-   target_compile_definitions( "${LIBRARY_COMPILE_TARGET}" PUBLIC)
-   # Add Cairo/FreeType include directories to compile options so they're exported
-   foreach( dir ${CAIRO_INCLUDE_DIRS})
-      target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC "-I${dir}")
-   endforeach()
-   foreach( dir ${FREETYPE_INCLUDE_DIRS})
-      target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC "-I${dir}")
-   endforeach()
-   target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC)
-    
-   # use LIBRARY_LINK_TARGET for linker options
-   if( LINK_PHASE)
-      target_link_libraries( "${LIBRARY_LINK_TARGET}" ${CAIRO_LIBRARIES} ${FREETYPE_LIBRARIES})
-      target_link_options( "${LIBRARY_LINK_TARGET}" PUBLIC)
-   endif()
-
-   include( InstallLibrary)
-
-   if( LINK_PHASE)
-      include( InstallCMakeInclude)
-      include( InstallCMakePackage)
-   endif()
-
-else()
-
-   message( ERROR "Unknown project type \"${MULLE_PROJECT_TYPE}\"")
-
 endif()
 
+if( LINK_PHASE)
+   include( Dependencies OPTIONAL)
+endif()
+
+include( Library)
+
+# use LIBRARY_COMPILE_TARGET for compiler options
+target_compile_definitions( "${LIBRARY_COMPILE_TARGET}" PUBLIC)
+# Add Cairo include directories to compile options so they're exported
+foreach( dir ${CAIRO_INCLUDE_DIRS})
+   target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC "-I${dir}")
+endforeach()
+target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC)
+
+# use LIBRARY_LINK_TARGET for linker options
+if( LINK_PHASE)
+   target_link_libraries( "${LIBRARY_LINK_TARGET}" ${CAIRO_LIBRARIES})
+   target_link_options( "${LIBRARY_LINK_TARGET}" PUBLIC)
+endif()
+
+include( InstallLibrary)
+
+if( LINK_PHASE)
+   include( AddSubdirectorySupport)
+   include( FindPackageSupport)
+endif()
 
 
 include( FinalOutput OPTIONAL)

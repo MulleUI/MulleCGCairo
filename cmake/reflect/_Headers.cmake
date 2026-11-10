@@ -14,7 +14,6 @@ set( INCLUDE_DIRS
 src/reflect
 src/generic
 src
-src/cairo-specific
 )
 
 #
@@ -31,6 +30,20 @@ src/reflect/_MulleCGCairo-include-private.h
 set( PRIVATE_GENERIC_HEADERS
 src/generic/import-private.h
 src/generic/include-private.h
+)
+
+#
+# contents selected with patternfile ??-header--project-only-headers
+#
+set( PROJECT_ONLY_HEADERS
+src/_NotoEmoji-VariableFont_wght.ttf.inc
+src/_NotoSans-Bold.ttf.inc
+src/_NotoSans-Italic-VariableFont_wdth,wght.ttf.inc
+src/_NotoSansMono-Regular.ttf.inc
+src/_NotoSansSymbols2-Regular.ttf.inc
+src/_NotoSansSymbols-VariableFont_wght.ttf.inc
+src/_NotoSans-VariableFont_wdth,wght.ttf.inc
+src/_entypo.ttf.inc
 )
 
 #
@@ -55,8 +68,13 @@ src/generic/include.h
 # contents selected with patternfile ??-header--public-headers
 #
 set( PUBLIC_HEADERS
+src/CGCairoBitmapContext.h
+src/CGCairoContext.h
+src/CGCairoTarget.h
+src/CGContext+cairo.h
+src/CGFunctionTable+cairo.h
+src/_MulleCGBackend.h
 src/MulleCGCairo.h
-src/cairo-specific/CGContext+cairo.h
 src/generic/MulleObjCDeps+MulleCGCairo.h
 )
 

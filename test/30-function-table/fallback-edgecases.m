@@ -21,8 +21,8 @@ int main( int argc, char *argv[])
    surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 200, 100);
    cr = cairo_create( surface);
 
-   sans_id = CGCairoFunctionTable.createFont( cr, "Sans", "unused");
-   serif_id = CGCairoFunctionTable.createFont( cr, "Serif", "unused");
+   sans_id = CGCairoFontFunctionTable.createFont( cr, "Sans", "unused");
+   serif_id = CGCairoFontFunctionTable.createFont( cr, "Serif", "unused");
    invalid = CGFontIDInvalid;
    if( sans_id == invalid || serif_id == invalid)
    {
@@ -30,23 +30,23 @@ int main( int argc, char *argv[])
       return( 1);
    }
 
-   rc = CGCairoFunctionTable.addFallbackFontId( cr, invalid, serif_id);
+   rc = CGCairoFontFunctionTable.addFallbackFontId( cr, invalid, serif_id);
    printf( "fallback invalid base: %s\n", rc == invalid ? "OK" : "FAIL");
 
-   rc = CGCairoFunctionTable.addFallbackFontId( cr, sans_id, invalid);
+   rc = CGCairoFontFunctionTable.addFallbackFontId( cr, sans_id, invalid);
    printf( "fallback invalid child: %s\n", rc == invalid ? "OK" : "FAIL");
 
-   rc = CGCairoFunctionTable.addFallbackFontId( cr, sans_id, sans_id);
+   rc = CGCairoFontFunctionTable.addFallbackFontId( cr, sans_id, sans_id);
    printf( "fallback self: %s\n", rc == sans_id ? "OK" : "FAIL");
 
-   rc = CGCairoFunctionTable.addFallbackFont( cr, "Sans", "Serif");
+   rc = CGCairoFontFunctionTable.addFallbackFont( cr, "Sans", "Serif");
    printf( "fallback by name: %s\n", rc == sans_id ? "OK" : "FAIL");
 
-   rc = CGCairoFunctionTable.addFallbackFont( cr, "Sans", "MissingFont");
+   rc = CGCairoFontFunctionTable.addFallbackFont( cr, "Sans", "MissingFont");
    printf( "fallback missing name: %s\n", rc == invalid ? "OK" : "FAIL");
 
-   CGCairoFunctionTable.resetFallbackFontsId( cr, invalid);
-   CGCairoFunctionTable.resetFallbackFonts( cr, NULL);
+   CGCairoFontFunctionTable.resetFallbackFontsId( cr, invalid);
+   CGCairoFontFunctionTable.resetFallbackFonts( cr, NULL);
    printf( "fallback reset all: OK\n");
 
    cairo_destroy( cr);

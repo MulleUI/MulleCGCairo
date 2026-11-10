@@ -81,21 +81,21 @@ int main( int argc, char *argv[])
    }
    printf( "addCGPath: OK\n");
 
-   if( ! CGCairoFunctionTable.fontSize ||
-       ! CGCairoFunctionTable.textColor ||
-       ! CGCairoFunctionTable.text ||
-       ! CGCairoFunctionTable.textBounds ||
-       ! CGCairoFunctionTable.textMetrics)
+   if( ! CGCairoFontFunctionTable.fontSize ||
+       ! CGCairoFontFunctionTable.textColor ||
+       ! CGCairoFontFunctionTable.text ||
+       ! CGCairoFontFunctionTable.textBounds ||
+       ! CGCairoFontFunctionTable.textMetrics)
    {
       printf( "basicText: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   CGCairoFunctionTable.fontSize( cr, 16.0);
-   CGCairoFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
-   adv = CGCairoFunctionTable.text( cr, CGPointMake( 20.0, 60.0), "Hello Cairo", (size_t) -1);
-   bounds = CGCairoFunctionTable.textBounds( cr, CGPointMake( 20.0, 60.0), "Hello Cairo", (size_t) -1);
-   metrics = CGCairoFunctionTable.textMetrics( cr);
+   CGCairoFontFunctionTable.fontSize( cr, 16.0);
+   CGCairoFontFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
+   adv = CGCairoFontFunctionTable.text( cr, CGPointMake( 20.0, 60.0), "Hello Cairo", (size_t) -1);
+   bounds = CGCairoFontFunctionTable.textBounds( cr, CGPointMake( 20.0, 60.0), "Hello Cairo", (size_t) -1);
+   metrics = CGCairoFontFunctionTable.textMetrics( cr);
 
    if( adv <= 0.0 || bounds.size <= 0.0 || metrics.lineHeight <= 0.0)
    {

@@ -4,9 +4,10 @@
 //
 // Cairo implementation of the CGFunctionTable drawing backend.
 //
+#import "CGFunctionTable+cairo.h"
 
-#include <MulleCG/CGFunctionTable.h>
-#include <MulleUIBase/UITextTypes.h>
+#import "import-private.h"
+
 #include <cairo/cairo.h>
 #if defined( CAIRO_HAS_FT_FONT)
 # include <cairo/cairo-ft.h>
@@ -20,8 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <mulle-path/CGPath.h>
-#include <MulleCG/CGBackendFunctionTable.h>
 
 #ifndef M_PI
 # define M_PI 3.14159265358979323846
@@ -33,6 +32,47 @@
 
 #define ROOTCR ((cairo_t *) ctx)
 #define CR (_active_cr( ctx))
+
+//
+// The paint, the alpha and the font state of a Cairo context live in
+// mulle_cairo_state and not in the cairo gstate, so cairo_save alone does not
+// bring them back. This is the snapshot -push_save takes, one per nesting
+// level, so that save/restore behaves like NanoVG's and a script's fillStyle
+// can not leak into what it draws after the restore.
+//
+// A path clip, kept in device space, so that it can be replayed after the CTM
+// changed. The list is reference counted, because a save/restore snapshot
+// shares it with the live state.
+//
+struct mulle_cairo_clip_path
+{
+   cairo_path_t                    *path;
+   int                             refs;
+   struct mulle_cairo_clip_path    *next;
+};
+
+
+struct mulle_cairo_saved_state
+{
+   CGColor             fill_color;
+   CGColor             stroke_color;
+   CGColor             text_color;
+   CGColor             text_background_color;
+   CGFloat             global_alpha;
+   CGFloat             font_size;
+   CGFloat             text_letter_spacing;
+   CGFloat             text_line_height;
+   CGCombinedTextAlign text_align;
+   cairo_antialias_t   text_antialias;
+   CGFontID            current_font_id;
+   cairo_pattern_t     *fill_pattern;
+   cairo_pattern_t     *stroke_pattern;
+   struct mulle_cairo_clip_path   *clip_paths;
+   CGRect              scissor;
+   int                 has_scissor;
+   struct mulle_cairo_saved_state   *next;
+};
+
 
 struct mulle_cairo_state
 {
@@ -46,6 +86,7 @@ struct mulle_cairo_state
    CGFloat           text_line_height;
    CGCombinedTextAlign text_align;
    NSInteger         save_depth;
+   struct mulle_cairo_saved_state   *saved_states;
    cairo_pattern_t   *fill_pattern;
    cairo_pattern_t   *stroke_pattern;
    struct mulle_cairo_image  *images;
@@ -54,6 +95,9 @@ struct mulle_cairo_state
    CGFontID          next_font_id;
    CGFontID          current_font_id;
    cairo_antialias_t text_antialias;
+   struct mulle_cairo_clip_path     *clip_paths;
+   CGRect            scissor;
+   int               has_scissor;
    struct mulle_cairo_framebuffer   *framebuffers;
    struct mulle_cairo_framebuffer   *bound_framebuffer;
 #if defined( CAIRO_HAS_FT_FONT)
@@ -70,6 +114,7 @@ struct mulle_cairo_framebuffer
    int                              width;
    int                              height;
    int                              image_flags;
+   CGTextureID                      image_id;
    struct mulle_cairo_framebuffer   *next;
 };
 
@@ -119,6 +164,8 @@ static NSUInteger   _textBreakLines( void *ctx,
                                      NSUInteger maxRows,
                                      size_t textRowSize);
 static cairo_t   *_active_cr( void *ctx);
+static void   _retain_clip_paths( struct mulle_cairo_clip_path *paths);
+static void   _release_clip_paths( struct mulle_cairo_clip_path *paths);
 
 
 static CGFloat   _clamp01( CGFloat value)
@@ -148,29 +195,16 @@ static char   *_strdup0( char *s)
 }
 
 
-static void   _destroy_state( void *p)
+static void   _destroy_fonts( struct mulle_cairo_state *state)
 {
-   struct mulle_cairo_state   *state;
-   struct mulle_cairo_image   *image;
-   struct mulle_cairo_image   *next;
-   struct mulle_cairo_font    *font;
-   struct mulle_cairo_font    *next_font;
+   struct mulle_cairo_font            *font;
+   struct mulle_cairo_font            *next_font;
    struct mulle_cairo_font_fallback   *fallback;
    struct mulle_cairo_font_fallback   *next_fallback;
-   struct mulle_cairo_framebuffer     *fb;
-   struct mulle_cairo_framebuffer     *next_fb;
 
-   state = p;
    if( ! state)
       return;
 
-   for( image = state->images; image; image = next)
-   {
-      next = image->next;
-      if( image->surface)
-         cairo_surface_destroy( image->surface);
-      free( image);
-   }
    for( font = state->fonts; font; font = next_font)
    {
       next_font = font->next;
@@ -191,6 +225,39 @@ static void   _destroy_state( void *p)
       free( font->filename);
       free( font);
    }
+   state->fonts = NULL;
+#if defined( CAIRO_HAS_FT_FONT)
+   if( state->has_ft_library)
+   {
+      FT_Done_FreeType( state->ft_library);
+      state->ft_library     = NULL;
+      state->has_ft_library = 0;
+   }
+#endif
+}
+
+
+static void   _destroy_state( void *p)
+{
+   struct mulle_cairo_state         *state;
+   struct mulle_cairo_saved_state   *saved;
+   struct mulle_cairo_image         *image;
+   struct mulle_cairo_image         *next;
+   struct mulle_cairo_framebuffer   *fb;
+   struct mulle_cairo_framebuffer   *next_fb;
+
+   state = p;
+   if( ! state)
+      return;
+
+   for( image = state->images; image; image = next)
+   {
+      next = image->next;
+      if( image->surface)
+         cairo_surface_destroy( image->surface);
+      free( image);
+   }
+   _destroy_fonts( state);
    for( fb = state->framebuffers; fb; fb = next_fb)
    {
       next_fb = fb->next;
@@ -200,14 +267,24 @@ static void   _destroy_state( void *p)
          cairo_surface_destroy( fb->surface);
       free( fb);
    }
+
+   // saves the script never restored
+   while( (saved = state->saved_states))
+   {
+      state->saved_states = saved->next;
+      if( saved->fill_pattern)
+         cairo_pattern_destroy( saved->fill_pattern);
+      if( saved->stroke_pattern)
+         cairo_pattern_destroy( saved->stroke_pattern);
+      _release_clip_paths( saved->clip_paths);
+      free( saved);
+   }
+
    if( state->fill_pattern)
       cairo_pattern_destroy( state->fill_pattern);
    if( state->stroke_pattern)
       cairo_pattern_destroy( state->stroke_pattern);
-#if defined( CAIRO_HAS_FT_FONT)
-   if( state->has_ft_library)
-      FT_Done_FreeType( state->ft_library);
-#endif
+   _release_clip_paths( state->clip_paths);
    free( state);
 }
 
@@ -216,6 +293,9 @@ static struct mulle_cairo_state   *_state( cairo_t *cr)
 {
    cairo_status_t              status;
    struct mulle_cairo_state    *state;
+
+   if( ! cr)
+      return( NULL);
 
    state = (struct mulle_cairo_state *) cairo_get_user_data( cr,
                                                               &mulle_cairo_state_key);
@@ -280,9 +360,96 @@ static void   _replace_pattern( cairo_pattern_t **dst, cairo_pattern_t *pattern)
 }
 
 
+//
+// A layout context may exist without any CGContext (text measurement, layer
+// layout). Cairo still needs a cairo_t to register fonts and to measure text,
+// so such calls draw into a tiny scratch surface instead of dereferencing a
+// NULL context.
+//
+static cairo_t                     *mulle_cairo_scratch_cr;
+static int                         mulle_cairo_scratch_failed;
+static int                         mulle_cairo_font_backend_initialized;
+
+
+static struct mulle_cairo_state   *_font_state( void);
+
+
+static void   _done_font_backend( void)
+{
+   cairo_t   *cr;
+
+   _destroy_fonts( _font_state());
+
+   cr = mulle_cairo_scratch_cr;
+   if( cr)
+   {
+      mulle_cairo_scratch_cr = NULL;
+      cairo_destroy( cr);
+   }
+}
+
+
+//
+// Fonts are Cairo font faces, which are independent of the surface they are
+// drawn on. Keeping them in one process wide registry lets a layout context
+// create a font without a graphics context and still have the window context
+// draw with it later.
+//
+static struct mulle_cairo_state   *_font_state( void)
+{
+   static struct mulle_cairo_state   fontState;
+
+   if( ! mulle_cairo_font_backend_initialized)
+   {
+      fontState.next_font_id    = 0;
+      fontState.current_font_id = CGFontIDInvalid;
+      mulle_cairo_font_backend_initialized = 1;
+      atexit( _done_font_backend);
+   }
+   return( &fontState);
+}
+
+
+static cairo_t   *_scratch_cr( void)
+{
+   cairo_surface_t     *surface;
+
+   if( mulle_cairo_scratch_cr || mulle_cairo_scratch_failed)
+      return( mulle_cairo_scratch_cr);
+
+   if( ! mulle_cairo_font_backend_initialized)
+      (void) _font_state();  // registers the atexit cleanup
+
+   surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 1, 1);
+   if( cairo_surface_status( surface) != CAIRO_STATUS_SUCCESS)
+   {
+      cairo_surface_destroy( surface);
+      mulle_cairo_scratch_failed = 1;
+      return( NULL);
+   }
+
+   mulle_cairo_scratch_cr = cairo_create( surface);
+   cairo_surface_destroy( surface);
+   if( cairo_status( mulle_cairo_scratch_cr) != CAIRO_STATUS_SUCCESS)
+   {
+      cairo_destroy( mulle_cairo_scratch_cr);
+      mulle_cairo_scratch_cr     = NULL;
+      mulle_cairo_scratch_failed = 1;
+   }
+   return( mulle_cairo_scratch_cr);
+}
+
+
 static cairo_t   *_active_cr( void *ctx)
 {
    struct mulle_cairo_state   *state;
+
+   if( ! ctx)
+   {
+      ctx = _scratch_cr();
+      if( ! ctx)
+         return( NULL);
+   }
 
    state = _state( ROOTCR);
    if( state && state->bound_framebuffer && state->bound_framebuffer->cr)
@@ -293,18 +460,57 @@ static cairo_t   *_active_cr( void *ctx)
 
 static void   _push_save( void *ctx)
 {
-   struct mulle_cairo_state   *state;
+   struct mulle_cairo_state         *state;
+   struct mulle_cairo_saved_state   *saved;
 
    state = _state( CR);
+   if( ! state)
+   {
+      cairo_save( CR);
+      return;
+   }
+
+   //
+   // allocate before saving: a save either happens completely or not at all,
+   // so that every cairo_save has its cairo_restore and one snapshot
+   //
+   saved = calloc( 1, sizeof( *saved));
+   if( ! saved)
+      return;
+
+   saved->fill_color            = state->fill_color;
+   saved->stroke_color          = state->stroke_color;
+   saved->text_color            = state->text_color;
+   saved->text_background_color = state->text_background_color;
+   saved->global_alpha          = state->global_alpha;
+   saved->font_size             = state->font_size;
+   saved->text_letter_spacing   = state->text_letter_spacing;
+   saved->text_line_height      = state->text_line_height;
+   saved->text_align            = state->text_align;
+   saved->text_antialias        = state->text_antialias;
+   saved->current_font_id       = state->current_font_id;
+   saved->fill_pattern          = state->fill_pattern
+                                  ? cairo_pattern_reference( state->fill_pattern)
+                                  : NULL;
+   saved->stroke_pattern        = state->stroke_pattern
+                                  ? cairo_pattern_reference( state->stroke_pattern)
+                                  : NULL;
+   saved->clip_paths            = state->clip_paths;
+   saved->scissor               = state->scissor;
+   saved->has_scissor           = state->has_scissor;
+   _retain_clip_paths( saved->clip_paths);
+   saved->next                  = state->saved_states;
+   state->saved_states          = saved;
+
    cairo_save( CR);
-   if( state)
-      ++state->save_depth;
+   ++state->save_depth;
 }
 
 
 static void   _pop_save( void *ctx)
 {
-   struct mulle_cairo_state   *state;
+   struct mulle_cairo_state         *state;
+   struct mulle_cairo_saved_state   *saved;
 
    state = _state( CR);
    if( ! state)
@@ -313,11 +519,40 @@ static void   _pop_save( void *ctx)
       return;
    }
 
-   if( state->save_depth > 0)
-   {
-      cairo_restore( CR);
-      --state->save_depth;
-   }
+   if( state->save_depth <= 0)
+      return;
+
+   cairo_restore( CR);
+   --state->save_depth;
+
+   saved = state->saved_states;
+   if( ! saved)
+      return;
+
+   state->saved_states = saved->next;
+
+   state->fill_color            = saved->fill_color;
+   state->stroke_color          = saved->stroke_color;
+   state->text_color            = saved->text_color;
+   state->text_background_color = saved->text_background_color;
+   state->global_alpha          = saved->global_alpha;
+   state->font_size             = saved->font_size;
+   state->text_letter_spacing   = saved->text_letter_spacing;
+   state->text_line_height      = saved->text_line_height;
+   state->text_align            = saved->text_align;
+   state->text_antialias        = saved->text_antialias;
+   state->current_font_id       = saved->current_font_id;
+
+   // cairo_restore brought the cairo clip back, the bookkeeping follows
+   _release_clip_paths( state->clip_paths);
+   state->clip_paths  = saved->clip_paths;
+   state->scissor     = saved->scissor;
+   state->has_scissor = saved->has_scissor;
+
+   // transfers the reference the snapshot held
+   _replace_pattern( &state->fill_pattern, saved->fill_pattern);
+   _replace_pattern( &state->stroke_pattern, saved->stroke_pattern);
+   free( saved);
 }
 
 
@@ -652,7 +887,7 @@ static CGPoint   _normalize( CGPoint v)
    len = _length( v);
    if( len <= DBL_EPSILON)
       return( CGPointZero);
-   return( (CGPoint) { .x = v.x / len, .y = v.y / len });
+   return( CGPointMake( v.x / len, v.y / len));
 }
 
 
@@ -1075,124 +1310,140 @@ static struct mulle_cairo_font   *_find_font_by_name( struct mulle_cairo_state *
 }
 
 
-static int   _has_non_ascii( char *s, size_t n)
-{
-   size_t   i;
+//
+// Per glyph font selection
+//
+// One face rarely has every character of a string: a Latin face has no emoji,
+// an icon face no letters. So the text functions no longer pick one face for
+// the whole string. They walk it in runs, and each run is drawn with the first
+// face that has a glyph for its characters: the selected font, then the fonts
+// added to it with addFallbackFont, in order.
+//
 
-   if( ! s)
+static uint32_t   _utf8_decode( char *p, size_t length, size_t *consumed)
+{
+   unsigned char   c;
+   unsigned char   b;
+   uint32_t        value;
+   size_t          i;
+   size_t          j;
+
+   *consumed = 1;
+   if( ! p || ! length)
       return( 0);
-   for( i = 0; i < n; ++i)
-      if( ((unsigned char) s[ i]) & 0x80)
-         return( 1);
-   return( 0);
+
+   c = (unsigned char) *p;
+   if( ! (c & 0x80))
+      return( c);
+
+   if( (c & 0xe0) == 0xc0)
+   {
+      value = c & 0x1f;
+      i     = 1;
+   }
+   else
+      if( (c & 0xf0) == 0xe0)
+      {
+         value = c & 0x0f;
+         i     = 2;
+      }
+      else
+         if( (c & 0xf8) == 0xf0)
+         {
+            value = c & 0x07;
+            i     = 3;
+         }
+         else
+            return( 0xfffd);   // stray continuation byte
+
+   if( i >= length)
+      return( 0xfffd);
+
+   for( j = 1; j <= i; ++j)
+   {
+      b = (unsigned char) p[ j];
+      if( (b & 0xc0) != 0x80)
+         return( 0xfffd);
+      value = (value << 6) | (b & 0x3f);
+   }
+   *consumed = i + 1;
+   return( value);
 }
 
 
-static int
-   _font_has_glyph_coverage( void *ctx,
-                             struct mulle_cairo_state *state,
-                             struct mulle_cairo_font *font,
-                             char *s,
-                             size_t n)
+static int   _font_covers_char( struct mulle_cairo_font *font, uint32_t c)
 {
-   char                        *p;
-   char                        *end;
-   cairo_scaled_font_t         *scaled_font;
-   int                         supported;
+#if defined( CAIRO_HAS_FT_FONT)
+   if( font && font->ft_face)
+      return( FT_Get_Char_Index( font->ft_face, c) != 0);
+#endif
+   //
+   // A font without a FreeType face can not be asked, so it is trusted with
+   // everything. That is the toy font API, which resolves glyphs itself.
+   //
+   return( 1);
+}
 
-   if( ! state || ! font || ! font->name || ! *font->name || ! s || ! n)
-      return( 0);
 
-   cairo_save( CR);
-   cairo_select_font_face( CR,
-                           font->name,
-                           CAIRO_FONT_SLANT_NORMAL,
-                           CAIRO_FONT_WEIGHT_NORMAL);
-   cairo_set_font_size( CR, state->font_size);
-   scaled_font = cairo_get_scaled_font( CR);
-   if( ! scaled_font)
+static struct mulle_cairo_font   *
+   _font_for_char( struct mulle_cairo_font *base,
+                   char *p,
+                   size_t length)
+{
+   struct mulle_cairo_font_fallback   *fallback;
+   struct mulle_cairo_font            *font;
+   uint32_t                           c;
+   size_t                             consumed;
+
+   c = _utf8_decode( p, length, &consumed);
+   if( _font_covers_char( base, c))
+      return( base);
+
+   for( fallback = base ? base->fallbacks : NULL; fallback; fallback = fallback->next)
    {
-      cairo_restore( CR);
-      return( 0);
+      font = _find_font_by_id( _font_state(), fallback->font_id);
+      if( font && _font_covers_char( font, c))
+         return( font);
    }
+   return( base);
+}
 
-   supported = 1;
-   p = s;
-   end = &s[ n];
+
+//
+// Returns the face of the run that starts at *cursor and moves the cursor past
+// it. A run ends where the next character needs a different face.
+//
+static struct mulle_cairo_font   *
+   _next_text_run( struct mulle_cairo_font *base,
+                   char **cursor,
+                   char *end,
+                   size_t *run_length)
+{
+   struct mulle_cairo_font   *font;
+   char                      *p;
+   char                      *run_start;
+   size_t                    char_len;
+
+   *run_length = 0;
+   p           = *cursor;
+   if( ! p || p >= end)
+      return( NULL);
+
+   run_start = p;
+   font      = _font_for_char( base, p, (size_t) (end - p));
    while( p < end)
    {
-      size_t                char_len;
-      unsigned char         c;
-
-      c = (unsigned char) *p;
-      char_len = _utf8_char_length( c);
+      char_len = _utf8_char_length( (unsigned char) *p);
       if( char_len > (size_t) (end - p))
          char_len = (size_t) (end - p);
-      if( c & 0x80)
-      {
-         char                       *tmp;
-         cairo_glyph_t              *glyphs;
-         int                        num_glyphs;
-         cairo_text_cluster_t       *clusters;
-         int                        num_clusters;
-         cairo_text_cluster_flags_t cluster_flags;
-         cairo_status_t             status;
-         int                        i;
-         int                        has_non_zero_index;
-
-         tmp = malloc( char_len + 1);
-         if( ! tmp)
-         {
-            supported = 0;
-            break;
-         }
-         memcpy( tmp, p, char_len);
-         tmp[ char_len] = 0;
-
-         glyphs = NULL;
-         num_glyphs = 0;
-         clusters = NULL;
-         num_clusters = 0;
-         cluster_flags = 0;
-         status = cairo_scaled_font_text_to_glyphs( scaled_font,
-                                                    0.0,
-                                                    0.0,
-                                                    tmp,
-                                                    -1,
-                                                    &glyphs,
-                                                    &num_glyphs,
-                                                    &clusters,
-                                                    &num_clusters,
-                                                    &cluster_flags);
-         free( tmp);
-
-         has_non_zero_index = 0;
-         if( status == CAIRO_STATUS_SUCCESS && num_glyphs > 0 && glyphs)
-         {
-            for( i = 0; i < num_glyphs; ++i)
-               if( glyphs[ i].index != 0)
-               {
-                  has_non_zero_index = 1;
-                  break;
-               }
-         }
-
-         if( glyphs)
-            cairo_glyph_free( glyphs);
-         if( clusters)
-            cairo_text_cluster_free( clusters);
-
-         if( ! has_non_zero_index)
-         {
-            supported = 0;
-            break;
-         }
-      }
+      if( _font_for_char( base, p, char_len) != font)
+         break;
       p += char_len;
    }
 
-   cairo_restore( CR);
-   return( supported);
+   *cursor     = p;
+   *run_length = (size_t) (p - run_start);
+   return( font);
 }
 
 
@@ -1256,60 +1507,108 @@ static void   _clear_font_fallbacks( struct mulle_cairo_font *font)
 }
 
 
-static struct mulle_cairo_font   *
-   _font_for_text( void *ctx,
-                   struct mulle_cairo_state *state,
-                   char *s,
-                   size_t n)
-{
-   struct mulle_cairo_font             *base;
-   struct mulle_cairo_font_fallback    *fallback;
-
-   if( ! state)
-      return( NULL);
-
-   base = _find_font_by_id( state, state->current_font_id);
-   if( ! base)
-      return( NULL);
-   if( ! _has_non_ascii( s, n))
-      return( base);
-   if( _font_has_glyph_coverage( ctx, state, base, s, n))
-      return( base);
-
-   for( fallback = base->fallbacks; fallback; fallback = fallback->next)
-   {
-      struct mulle_cairo_font   *font;
-
-      font = _find_font_by_id( state, fallback->font_id);
-      if( _font_has_glyph_coverage( ctx, state, font, s, n))
-         return( font);
-   }
-   return( base);
-}
-
-
-static void   _select_font_for_text( void *ctx, char *s, size_t n)
+//
+// Makes `font` the face the next cairo text call draws with. NULL leaves the
+// current face alone, which is what happens when the context has no state.
+//
+static void   _select_font( void *ctx, struct mulle_cairo_font *font)
 {
    struct mulle_cairo_state   *state;
-   struct mulle_cairo_font    *font;
 
-   (void) ctx;
-   state = _state( CR);
-   if( ! state)
+   if( ! font)
       return;
 
-   font = _font_for_text( ctx, state, s, n);
-   if( font && font->name && *font->name)
+   if( font->name && *font->name)
       cairo_select_font_face( CR,
                               font->name,
                               CAIRO_FONT_SLANT_NORMAL,
                               CAIRO_FONT_WEIGHT_NORMAL);
 #if defined( CAIRO_HAS_FT_FONT)
-   if( font && font->cairo_font_face)
+   if( font->cairo_font_face)
       cairo_set_font_face( CR, font->cairo_font_face);
 #endif
-   cairo_set_font_size( CR, state->font_size);
+   state = _state( CR);
+   if( state)
+      cairo_set_font_size( CR, state->font_size);
    _apply_text_antialias( ctx);
+}
+
+
+//
+// Measures a string the way _text draws it: run by run, with the face each run
+// landed on. x_advance is the total advance, bearing and size describe the ink
+// of all runs together, as if they had been drawn one after the other. The
+// context is left with the face of the last run selected.
+//
+static void   _text_runs_extents( void *ctx,
+                                  struct mulle_cairo_font *base,
+                                  char *s,
+                                  size_t n,
+                                  cairo_text_extents_t *extents)
+{
+   cairo_text_extents_t      ext;
+   struct mulle_cairo_font   *font;
+   char                      stack_buffer[ 128];
+   char                      *tmp;
+   char                      *p;
+   char                      *end;
+   size_t                    run_length;
+   double                    x;
+   double                    xmin;
+   double                    xmax;
+   double                    ymin;
+   double                    ymax;
+
+   memset( extents, 0, sizeof( *extents));
+   memset( &ext, 0, sizeof( ext));
+   if( ! s || ! n)
+      return;
+
+   tmp = (n < sizeof( stack_buffer)) ? stack_buffer : malloc( n + 1);
+   if( ! tmp)
+      return;
+
+   p    = s;
+   end  = &s[ n];
+   x    = 0.0;
+   xmin = 0.0;
+   xmax = 0.0;
+   ymin = 0.0;
+   ymax = 0.0;
+
+   while( p < end)
+   {
+      font = _next_text_run( base, &p, end, &run_length);
+      if( ! run_length)
+         break;
+      memcpy( tmp, p - run_length, run_length);
+      tmp[ run_length] = 0;
+
+      _select_font( ctx, font);
+      cairo_text_extents( CR, tmp, &ext);
+
+      if( ext.width > 0.0 || ext.height > 0.0)
+      {
+         if( x + ext.x_bearing < xmin)
+            xmin = x + ext.x_bearing;
+         if( x + ext.x_bearing + ext.width > xmax)
+            xmax = x + ext.x_bearing + ext.width;
+         if( ext.y_bearing < ymin)
+            ymin = ext.y_bearing;
+         if( ext.y_bearing + ext.height > ymax)
+            ymax = ext.y_bearing + ext.height;
+      }
+      x += ext.x_advance;
+   }
+
+   if( tmp != stack_buffer)
+      free( tmp);
+
+   extents->x_advance = x;
+   extents->x_bearing = xmin;
+   extents->width     = xmax - xmin;
+   extents->y_bearing = ymin;
+   extents->height    = ymax - ymin;
 }
 
 
@@ -1438,29 +1737,6 @@ static int   _attach_font_face_from_memory( struct mulle_cairo_state *state,
 #endif
 
 
-static void   _text_extents_slice( void *ctx,
-                                   char *s,
-                                   size_t n,
-                                   cairo_text_extents_t *extents)
-{
-   (void) ctx;
-   char   *tmp;
-
-   if( ! extents)
-      return;
-   memset( extents, 0, sizeof( *extents));
-   if( ! s || ! n)
-      return;
-
-   tmp = malloc( n + 1);
-   if( ! tmp)
-      return;
-   memcpy( tmp, s, n);
-   tmp[ n] = 0;
-   cairo_text_extents( CR, tmp, extents);
-   free( tmp);
-}
-
 //
 // Frame management (3 functions)
 //
@@ -1502,16 +1778,24 @@ static void _save(void *ctx)
 static void _restore(void *ctx)
 {
    _pop_save( ctx);
-}
-
-static void _reset(void *ctx)
+}static void   _reset(void *ctx)
 {
+   struct mulle_cairo_state   *state;
+
    // Reset to initial state
    // This is tricky in Cairo - we'd need to restore to the initial save
    // For now, just identity matrix and reset clip
    cairo_identity_matrix(CR);
    cairo_reset_clip(CR);
    cairo_new_path(CR);
+
+   state = _state( CR);
+   if( ! state)
+      return;
+
+   _release_clip_paths( state->clip_paths);
+   state->clip_paths  = NULL;
+   state->has_scissor = 0;
 }
 
 
@@ -1817,7 +2101,7 @@ static void   _arcTo( void *ctx, CGPoint t1, CGPoint t2, CGFloat radius)
    }
 
    cairo_get_current_point( CR, &x0, &y0);
-   p0 = (CGPoint) { .x = x0, .y = y0 };
+   p0 = CGPointMake( x0, y0);
    if( (fabs( p0.x - t1.x) <= DBL_EPSILON && fabs( p0.y - t1.y) <= DBL_EPSILON) ||
        (fabs( t1.x - t2.x) <= DBL_EPSILON && fabs( t1.y - t2.y) <= DBL_EPSILON))
    {
@@ -1825,8 +2109,8 @@ static void   _arcTo( void *ctx, CGPoint t1, CGPoint t2, CGFloat radius)
       return;
    }
 
-   v1 = (CGPoint) { .x = p0.x - t1.x, .y = p0.y - t1.y };
-   v2 = (CGPoint) { .x = t2.x - t1.x, .y = t2.y - t1.y };
+   v1 = CGPointMake( p0.x - t1.x, p0.y - t1.y);
+   v2 = CGPointMake( t2.x - t1.x, t2.y - t1.y);
    len1 = _length( v1);
    len2 = _length( v2);
    if( len1 <= DBL_EPSILON || len2 <= DBL_EPSILON)
@@ -1856,9 +2140,9 @@ static void   _arcTo( void *ctx, CGPoint t1, CGPoint t2, CGFloat radius)
    if( dist > len2)
       dist = len2;
 
-   tangent_start = (CGPoint) { .x = t1.x + n1.x * dist, .y = t1.y + n1.y * dist };
-   tangent_end   = (CGPoint) { .x = t1.x + n2.x * dist, .y = t1.y + n2.y * dist };
-   bisector      = _normalize( (CGPoint) { .x = n1.x + n2.x, .y = n1.y + n2.y });
+   tangent_start = CGPointMake( t1.x + n1.x * dist, t1.y + n1.y * dist);
+   tangent_end   = CGPointMake( t1.x + n2.x * dist, t1.y + n2.y * dist);
+   bisector      = _normalize( CGPointMake( n1.x + n2.x, n1.y + n2.y));
    if( fabs( bisector.x) <= DBL_EPSILON && fabs( bisector.y) <= DBL_EPSILON)
    {
       cairo_line_to( CR, t1.x, t1.y);
@@ -1866,8 +2150,8 @@ static void   _arcTo( void *ctx, CGPoint t1, CGPoint t2, CGFloat radius)
    }
 
    center_dist = radius / sin( angle * 0.5);
-   center = (CGPoint) { .x = t1.x + bisector.x * center_dist,
-                        .y = t1.y + bisector.y * center_dist };
+   center = CGPointMake( t1.x + bisector.x * center_dist,
+                         t1.y + bisector.y * center_dist);
 
    start_angle = atan2( tangent_start.y - center.y, tangent_start.x - center.x);
    end_angle   = atan2( tangent_end.y - center.y, tangent_end.x - center.x);
@@ -2083,24 +2367,294 @@ static void   _shapeAntiAlias( void *ctx, BOOL enable)
 // Scissor operations
 //
 
+//
+// Cairo clips to the current path directly, but a clip can not be taken back:
+// the only handle is the gstate, and cairo_reset_clip (which the scissor
+// functions and reset need) would throw the path clip away with the scissor.
+// The state therefore tracks the scissor rect and a device space copy of every
+// path clip, and rebuilds the clip whenever one of the two changes. save and
+// restore ride on cairo_save/cairo_restore, the clip list is reference counted
+// along with them.
+//
+
+static void   _retain_clip_paths( struct mulle_cairo_clip_path *paths)
+{
+   for( ; paths; paths = paths->next)
+      ++paths->refs;
+}
+
+
+static void   _release_clip_paths( struct mulle_cairo_clip_path *paths)
+{
+   struct mulle_cairo_clip_path   *next;
+
+   for( ; paths; paths = next)
+   {
+      next = paths->next;
+      if( --paths->refs > 0)
+         break;   // the rest of the list is shared with a snapshot
+      cairo_path_destroy( paths->path);
+      free( paths);
+   }
+}
+
+
+//
+// A cairo path is in user space, so replaying it after a CTM change would clip
+// the wrong area. The copy is converted to device space once, at clip time.
+//
+static cairo_path_t   *_copy_device_path( cairo_t *cr)
+{
+   cairo_path_t         *path;
+   cairo_path_data_t    *data;
+   int                  i;
+   int                  j;
+
+   path = cairo_copy_path_flat( cr);
+   if( ! path)
+      return( NULL);
+   if( path->status != CAIRO_STATUS_SUCCESS)
+   {
+      cairo_path_destroy( path);
+      return( NULL);
+   }
+
+   data = path->data;
+   for( i = 0; i < path->num_data; i += data[ i].header.length)
+   {
+      switch( data[ i].header.type)
+      {
+      case CAIRO_PATH_MOVE_TO :
+      case CAIRO_PATH_LINE_TO :
+         cairo_user_to_device( cr, &data[ i + 1].point.x, &data[ i + 1].point.y);
+         break;
+
+      case CAIRO_PATH_CURVE_TO :
+         for( j = 1; j <= 3; j++)
+            cairo_user_to_device( cr, &data[ i + j].point.x, &data[ i + j].point.y);
+         break;
+
+      default :
+         break;
+      }
+   }
+   return( path);
+}
+
+
+static void   _append_path( cairo_t *cr, cairo_path_t *path)
+{
+   cairo_path_data_t   *data;
+   int                 i;
+
+   data = path->data;
+   for( i = 0; i < path->num_data; i += data[ i].header.length)
+   {
+      switch( data[ i].header.type)
+      {
+      case CAIRO_PATH_MOVE_TO :
+         cairo_move_to( cr, data[ i + 1].point.x, data[ i + 1].point.y);
+         break;
+
+      case CAIRO_PATH_LINE_TO :
+         cairo_line_to( cr, data[ i + 1].point.x, data[ i + 1].point.y);
+         break;
+
+      case CAIRO_PATH_CURVE_TO :
+         cairo_curve_to( cr, data[ i + 1].point.x, data[ i + 1].point.y,
+                             data[ i + 2].point.x, data[ i + 2].point.y,
+                             data[ i + 3].point.x, data[ i + 3].point.y);
+         break;
+
+      case CAIRO_PATH_CLOSE_PATH :
+         cairo_close_path( cr);
+         break;
+      }
+   }
+}
+
+
+static CGRect   _rect_intersection( CGRect a, CGRect b)
+{
+   CGFloat   x0;
+   CGFloat   y0;
+   CGFloat   x1;
+   CGFloat   y1;
+
+   x0 = a.origin.x > b.origin.x ? a.origin.x : b.origin.x;
+   y0 = a.origin.y > b.origin.y ? a.origin.y : b.origin.y;
+   x1 = a.origin.x + a.size.width  < b.origin.x + b.size.width
+      ? a.origin.x + a.size.width  : b.origin.x + b.size.width;
+   y1 = a.origin.y + a.size.height < b.origin.y + b.size.height
+      ? a.origin.y + a.size.height : b.origin.y + b.size.height;
+
+   if( x1 <= x0 || y1 <= y0)
+      return( CGRectMake( x0, y0, 0.0, 0.0));
+   return( CGRectMake( x0, y0, x1 - x0, y1 - y0));
+}
+
+
+//
+// Rebuilds the cairo clip from the tracked scissor and the tracked path clips.
+// The pending user path is saved across the rebuild, so that changing the
+// scissor does not eat a half built path.
+//
+static void   _rebuild_clip( void *ctx)
+{
+   struct mulle_cairo_state         *state;
+   struct mulle_cairo_clip_path     *entry;
+   cairo_path_t                     *pending;
+   cairo_matrix_t                   matrix;
+
+   state = _state( CR);
+   if( ! state)
+      return;
+
+   pending = cairo_copy_path( CR);
+   if( pending && pending->status != CAIRO_STATUS_SUCCESS)
+   {
+      cairo_path_destroy( pending);
+      pending = NULL;
+   }
+
+   cairo_reset_clip( CR);
+   cairo_new_path( CR);
+
+   if( state->has_scissor)
+   {
+      cairo_rectangle( CR, state->scissor.origin.x,
+                           state->scissor.origin.y,
+                           state->scissor.size.width,
+                           state->scissor.size.height);
+      cairo_clip( CR);
+   }
+
+   if( state->clip_paths)
+   {
+      cairo_get_matrix( CR, &matrix);
+      cairo_identity_matrix( CR);
+      for( entry = state->clip_paths; entry; entry = entry->next)
+      {
+         _append_path( CR, entry->path);
+         cairo_clip( CR);
+      }
+      cairo_set_matrix( CR, &matrix);
+   }
+
+   if( pending)
+   {
+      _append_path( CR, pending);
+      cairo_path_destroy( pending);
+   }
+}
+
+
 static void   _scissor( void *ctx, CGRect rect)
 {
-   cairo_reset_clip( CR);
-   cairo_rectangle( CR, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
-   cairo_clip( CR);
+   struct mulle_cairo_state   *state;
+
+   state = _state( CR);
+   if( ! state)
+   {
+      cairo_reset_clip( CR);
+      cairo_rectangle( CR, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
+      cairo_clip( CR);
+      return;
+   }
+
+   state->scissor     = rect;
+   state->has_scissor = 1;
+   _rebuild_clip( ctx);
 }
 
 
 static void   _intersectScissor( void *ctx, CGRect rect)
 {
-   cairo_rectangle( CR, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
-   cairo_clip( CR);
+   struct mulle_cairo_state   *state;
+
+   state = _state( CR);
+   if( ! state)
+   {
+      cairo_rectangle( CR, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
+      cairo_clip( CR);
+      return;
+   }
+
+   state->scissor     = state->has_scissor ? _rect_intersection( state->scissor, rect)
+                                           : rect;
+   state->has_scissor = 1;
+   _rebuild_clip( ctx);
 }
 
 
 static void   _resetScissor( void *ctx)
 {
-   cairo_reset_clip( CR);
+   struct mulle_cairo_state   *state;
+
+   state = _state( CR);
+   if( ! state)
+   {
+      cairo_reset_clip( CR);
+      return;
+   }
+
+   state->has_scissor = 0;
+   _rebuild_clip( ctx);
+}
+
+
+//
+// Clips to the current path, which is preserved, so that a fill or stroke can
+// follow the clip, the way nvgClipPath does.
+//
+static void   _clip( void *ctx)
+{
+   struct mulle_cairo_state         *state;
+   struct mulle_cairo_clip_path     *entry;
+   cairo_path_t                     *path;
+
+   path = _copy_device_path( CR);
+   if( ! path)
+      return;
+
+   cairo_clip_preserve( CR);
+
+   state = _state( CR);
+   if( ! state)
+   {
+      // without state there is no way to rebuild the clip later
+      cairo_path_destroy( path);
+      return;
+   }
+
+   entry = calloc( 1, sizeof( *entry));
+   if( ! entry)
+   {
+      cairo_path_destroy( path);
+      return;
+   }
+
+   entry->path = path;
+   entry->refs = 1;
+   entry->next = state->clip_paths;
+   state->clip_paths = entry;
+}
+
+
+static void   _resetClip( void *ctx)
+{
+   struct mulle_cairo_state   *state;
+
+   state = _state( CR);
+   if( ! state)
+   {
+      cairo_reset_clip( CR);
+      return;
+   }
+
+   _release_clip_paths( state->clip_paths);
+   state->clip_paths = NULL;
+   _rebuild_clip( ctx);
 }
 
 
@@ -2432,7 +2986,7 @@ static CGFontID   _createFont( void *ctx, char *name, char *filename)
    struct mulle_cairo_font    *font;
 
    (void) ctx;
-   state = _state( CR);
+   state = _font_state();
    font_id = _register_font( state, name, filename);
 #if defined( CAIRO_HAS_FT_FONT)
    font = _find_font_by_id( state, font_id);
@@ -2453,7 +3007,7 @@ static CGFontID   _createFontMem( void *ctx,
    CGFontID                   font_id;
    struct mulle_cairo_font    *font;
 
-   state = _state( CR);
+   state = _font_state();
    font_id = _register_font( state, name, NULL);
 #if defined( CAIRO_HAS_FT_FONT)
    font = _find_font_by_id( state, font_id);
@@ -2474,7 +3028,7 @@ static CGFontID   _findFont( void *ctx, char *name)
    struct mulle_cairo_font    *font;
 
    (void) ctx;
-   state = _state( CR);
+   state = _font_state();
    font = _find_font_by_name( state, name);
    return( font ? font->font_id : CGFontIDInvalid);
 }
@@ -2487,7 +3041,7 @@ static CGFontID   _addFallbackFontId( void *ctx, CGFontID baseFont, CGFontID fal
    struct mulle_cairo_font    *fallback;
 
    (void) ctx;
-   state = _state( CR);
+   state = _font_state();
    if( ! state)
       return( CGFontIDInvalid);
    if( baseFont == CGFontIDInvalid || fallbackFont == CGFontIDInvalid)
@@ -2522,7 +3076,7 @@ static void   _resetFallbackFontsId( void *ctx, NSInteger baseFont)
    struct mulle_cairo_font    *base;
 
    (void) ctx;
-   state = _state( CR);
+   state = _font_state();
    if( ! state)
       return;
 
@@ -2544,7 +3098,7 @@ static void   _resetFallbackFonts( void *ctx, char *baseFont)
    struct mulle_cairo_font    *base;
 
    (void) ctx;
-   state = _state( CR);
+   state = _font_state();
    if( ! state)
       return;
 
@@ -2629,7 +3183,7 @@ static void   _fontFaceId( void *ctx, CGFontID fontID)
    if( ! state)
       return;
 
-   font = _find_font_by_id( state, fontID);
+   font = _find_font_by_id( _font_state(), fontID);
    if( ! font)
       return;
 
@@ -2657,7 +3211,7 @@ static void   _fontFace( void *ctx, char *fontname)
    state = _state( CR);
    if( state)
    {
-      font = _find_font_by_name( state, fontname);
+      font = _find_font_by_name( _font_state(), fontname);
       if( font)
       {
          state->current_font_id = font->font_id;
@@ -2713,16 +3267,24 @@ static void   _clearType( void *ctx, BOOL enable)
 static CGFloat   _text( void *ctx, CGPoint point, char *s, size_t length)
 {
    struct mulle_cairo_state   *state;
-   char                       *tmp;
+   struct mulle_cairo_font    *base;
+   struct mulle_cairo_font    *font;
    cairo_text_extents_t       extents;
+   cairo_text_extents_t       total;
    cairo_font_extents_t       font_extents;
    CGPoint                    anchor;
+   char                       *tmp;
+   char                       *p;
+   char                       *end;
+   size_t                     run_length;
    size_t                     n;
+   double                     x;
 
    if( ! s)
       return( 0.0);
 
    state = _state( CR);
+   base  = state ? _find_font_by_id( _font_state(), state->current_font_id) : NULL;
    if( state)
    {
       cairo_set_font_size( CR, state->font_size);
@@ -2734,21 +3296,41 @@ static CGFloat   _text( void *ctx, CGPoint point, char *s, size_t length)
    }
 
    n = (length == (size_t) -1) ? strlen( s) : length;
-   _select_font_for_text( ctx, s, n);
+   _text_runs_extents( ctx, base, s, n, &total);
+
+   //
+   // the anchor needs the advance of the whole string, the ascent of the base
+   // face, so measure first and draw afterwards
+   //
+   _select_font( ctx, base);
+   cairo_font_extents( CR, &font_extents);
+   anchor = _compute_text_anchor( state, point, &total, &font_extents);
+
    tmp = malloc( n + 1);
    if( ! tmp)
-      return( 0.0);
-   memcpy( tmp, s, n);
-   tmp[ n] = 0;
+      return( total.x_advance);
 
-   cairo_text_extents( CR, tmp, &extents);
-   cairo_font_extents( CR, &font_extents);
-   anchor = _compute_text_anchor( state, point, &extents, &font_extents);
-   cairo_move_to( CR, anchor.x, anchor.y);
-   cairo_show_text( CR, tmp);
+   p   = s;
+   end = &s[ n];
+   x   = anchor.x;
+   while( p < end)
+   {
+      font = _next_text_run( base, &p, end, &run_length);
+      if( ! run_length)
+         break;
+      memcpy( tmp, p - run_length, run_length);
+      tmp[ run_length] = 0;
+
+      _select_font( ctx, font);
+      cairo_text_extents( CR, tmp, &extents);
+      cairo_move_to( CR, x, anchor.y);
+      cairo_show_text( CR, tmp);
+      x += extents.x_advance;
+   }
 
    free( tmp);
-   return( extents.x_advance);
+   _select_font( ctx, base);
+   return( total.x_advance);
 }
 
 
@@ -2793,39 +3375,34 @@ static void   _textBox( void *ctx, CGPoint point, CGFloat breakRowWidth, char *s
 static CGTextBoundsInfo   _textBounds( void *ctx, CGPoint point, char *s, size_t length)
 {
    struct mulle_cairo_state   *state;
+   struct mulle_cairo_font    *base;
    cairo_text_extents_t       extents;
    cairo_font_extents_t       font_extents;
-   CGRect                     bbox;
    CGTextBoundsInfo           info;
-   char                       *tmp;
-   size_t                     n;
+   CGRect                     bbox;
    CGPoint                    anchor;
+   size_t                     n;
 
    if( ! s)
       return( CGTextBoundsInfoNull);
 
    state = _state( CR);
+   base  = state ? _find_font_by_id( _font_state(), state->current_font_id) : NULL;
    if( state)
       cairo_set_font_size( CR, state->font_size);
 
    n = (length == (size_t) -1) ? strlen( s) : length;
-   _select_font_for_text( ctx, s, n);
-   tmp = malloc( n + 1);
-   if( ! tmp)
-      return( CGTextBoundsInfoNull);
-   memcpy( tmp, s, n);
-   tmp[ n] = 0;
+   _text_runs_extents( ctx, base, s, n, &extents);
 
-   cairo_text_extents( CR, tmp, &extents);
+   _select_font( ctx, base);
    cairo_font_extents( CR, &font_extents);
    anchor = _compute_text_anchor( state, point, &extents, &font_extents);
-   bbox = CGRectMake( anchor.x + extents.x_bearing,
-                      anchor.y + extents.y_bearing,
-                      extents.width,
-                      extents.height);
+   bbox   = CGRectMake( anchor.x + extents.x_bearing,
+                        anchor.y + extents.y_bearing,
+                        extents.width,
+                        extents.height);
 
    info = CGTextBoundsInfoMake( bbox, extents.x_advance);
-   free( tmp);
    return( info);
 }
 
@@ -2906,31 +3483,33 @@ static NSUInteger   _textGlyphPositions( void *ctx,
                                          NSInteger maxPositions)
 {
    struct mulle_cairo_state   *state;
+   struct mulle_cairo_font    *base;
+   struct mulle_cairo_font    *font;
    size_t                     n;
    char                       *end;
    char                       *p;
    NSInteger                  count;
    cairo_font_extents_t       font_extents;
    cairo_scaled_font_t        *scaled_font;
+   cairo_text_extents_t       text_extents;
    CGPoint                    cursor;
 
    if( ! s || maxPositions <= 0 || ! positions)
       return( 0);
 
    state = _state( CR);
-   if( state)
-      cairo_set_font_size( CR, state->font_size);
-   cairo_font_extents( CR, &font_extents);
+   base  = state ? _find_font_by_id( _font_state(), state->current_font_id) : NULL;
+   n     = (length == (size_t) -1) ? strlen( s) : length;
 
-   n = (length == (size_t) -1) ? strlen( s) : length;
-   _select_font_for_text( ctx, s, n);
-   scaled_font = cairo_get_scaled_font( CR);
-   if( ! scaled_font)
-      return( 0);
-   end = &s[ n];
-   p = s;
-   count = 0;
-   cursor = point;
+   _select_font( ctx, base);
+   cairo_font_extents( CR, &font_extents);
+   _text_runs_extents( ctx, base, s, n, &text_extents);
+   _select_font( ctx, base);
+
+   end    = &s[ n];
+   p      = s;
+   count  = 0;
+   cursor = _compute_text_anchor( state, point, &text_extents, &font_extents);
 
    while( p < end && count < maxPositions)
    {
@@ -2951,6 +3530,16 @@ static NSUInteger   _textGlyphPositions( void *ctx,
       char_len = _utf8_char_length( (unsigned char) *p);
       if( char_len > (size_t) (end - p))
          char_len = (size_t) (end - p);
+
+      //
+      // each character is measured with the face that will draw it, so a
+      // position is where that glyph really lands
+      //
+      font = _font_for_char( base, p, char_len);
+      _select_font( ctx, font);
+      scaled_font = cairo_get_scaled_font( CR);
+      if( ! scaled_font)
+         break;
 
       tmp = malloc( char_len + 1);
       if( ! tmp)
@@ -2982,31 +3571,36 @@ static NSUInteger   _textGlyphPositions( void *ctx,
 
       free( tmp);
 
-      xmin = ext.x_bearing;
+      xmin = cursor.x + ext.x_bearing;
       xmax = xmin + ext.width;
-      ymin = ext.y_bearing;
+
+      if( cursor.x < xmin)
+         xmin = cursor.x;
+      if( cursor.x + ext.x_advance > xmax)
+         xmax = cursor.x + ext.x_advance;
+
+      ymin = cursor.y + ext.y_bearing;
       ymax = ymin + ext.height;
       if( xmax < xmin)
       {
-         double   tmp;
+         double   swap;
 
-         tmp = xmin;
+         swap = xmin;
          xmin = xmax;
-         xmax = tmp;
+         xmax = swap;
       }
       if( ymax < ymin)
       {
-         double   tmp;
+         double   swap;
 
-         tmp = ymin;
+         swap = ymin;
          ymin = ymax;
-         ymax = tmp;
+         ymax = swap;
       }
-      if( ymin == ymax)
-      {
-         ymin = cursor.y - font_extents.ascent;
-         ymax = cursor.y + font_extents.descent;
-      }
+      xmin = floor( xmin - 1.0);
+      xmax = floor( xmax + 1.0);
+      ymin -= 1.0;
+      ymax += 1.0;
 
       positions[ count].str  = p;
       positions[ count].x    = cursor.x;
@@ -3039,6 +3633,7 @@ static NSUInteger   _textBreakLines( void *ctx,
                                      size_t textRowSize)
 {
    struct mulle_cairo_state   *state;
+   struct mulle_cairo_font    *base;
    size_t                     n;
    char                       *text_end;
    char                       *line_start;
@@ -3053,7 +3648,7 @@ static NSUInteger   _textBreakLines( void *ctx,
    CGFloat                    token_width;
    CGFloat                    line_width;
 
-   if( ! s || ! maxRows || ! rows || textRowSize < sizeof( struct UITextRow))
+   if( ! s || ! maxRows || textRowSize < sizeof( struct UITextRow))
       return( 0);
 
    state = _state( CR);
@@ -3064,7 +3659,7 @@ static NSUInteger   _textBreakLines( void *ctx,
       breakRowWidth = FLT_MAX;
 
    n = (length == (size_t) -1) ? strlen( s) : length;
-   _select_font_for_text( ctx, s, n);
+   base     = state ? _find_font_by_id( _font_state(), state->current_font_id) : NULL;
    text_end = &s[ n];
    line_start = s;
    line_count = 0;
@@ -3102,7 +3697,7 @@ static NSUInteger   _textBreakLines( void *ctx,
             char_len = (size_t) (text_end - line_end);
          token_end = line_end + char_len;
 
-         _text_extents_slice( ctx, token_start, char_len, &ext);
+         _text_runs_extents( ctx, base, token_start, char_len, &ext);
 
          token_width = ext.x_advance;
          if( state)
@@ -3149,26 +3744,29 @@ static NSUInteger   _textBreakLines( void *ctx,
          break;
       }
 
-      row = (struct UITextRow *) ((char *) rows + (line_count * textRowSize));
-      row->range.location = line_start - s;
-      row->range.length = line_end - line_start;
-
-      if( row->range.length)
+      if( rows)
       {
-         cairo_text_extents_t ext;
+         row = (struct UITextRow *) ((char *) rows + (line_count * textRowSize));
+         row->range.location = line_start - s;
+         row->range.length = line_end - line_start;
 
-         _text_extents_slice( ctx, line_start, row->range.length, &ext);
+         if( row->range.length)
+         {
+            cairo_text_extents_t ext;
 
-         line_width = ext.x_advance;
-         row->width = line_width;
-         row->minx = ext.x_bearing;
-         row->maxx = ext.x_bearing + ext.width;
-      }
-      else
-      {
-         row->width = 0.0;
-         row->minx = 0.0;
-         row->maxx = 0.0;
+            _text_runs_extents( ctx, base, line_start, row->range.length, &ext);
+
+            line_width = ext.x_advance;
+            row->width = line_width;
+            row->minx = ext.x_bearing;
+            row->maxx = ext.x_bearing + ext.width;
+         }
+         else
+         {
+            row->width = 0.0;
+            row->minx = 0.0;
+            row->maxx = 0.0;
+         }
       }
 
       ++line_count;
@@ -3199,29 +3797,78 @@ static NSUInteger   _textBreakLines( void *ctx,
 
 static CGTextMetrics   _textMetrics( void *ctx)
 {
-   cairo_font_extents_t   extents;
+   struct mulle_cairo_state   *state;
+   cairo_font_extents_t       extents;
+   CGFloat                    ascender;
+   CGFloat                    descender;
+   CGFloat                    total;
+   CGFloat                    lineHeight;
+   CGFloat                    scale;
+
+   state = _state( CR);
+
+#if defined( CAIRO_HAS_FT_FONT)
+   {
+      struct mulle_cairo_font   *font;
+      FT_Face                   face;
+      int                       ascent;
+      int                       descent;
+      int                       lineGap;
+      int                       height;
+
+      font = state ? _find_font_by_id( _font_state(), state->current_font_id) : NULL;
+      face = font ? font->ft_face : NULL;
+      if( face && face->units_per_EM)
+      {
+         ascent  = face->ascender;
+         descent = face->descender;
+         lineGap = face->height - (ascent - descent);
+         ascent += lineGap;
+         height  = ascent - descent;
+         if( height > 0)
+         {
+            lineHeight = state && state->font_size > 0.0 ? state->font_size : height;
+            ascender   = lineHeight * (CGFloat) ascent / (CGFloat) height;
+            descender  = lineHeight * (CGFloat) -descent / (CGFloat) height;
+            return( CGTextMetricsMake( ascender, descender, lineHeight));
+         }
+      }
+   }
+#endif
 
    cairo_font_extents( CR, &extents);
-   return( CGTextMetricsMake( fabs( extents.ascent),
-                              fabs( extents.descent),
-                              fmax( extents.height,
-                                    fabs( extents.ascent) + fabs( extents.descent))));
+
+   ascender  = fabs( extents.ascent);
+   descender = fabs( extents.descent);
+   total     = ascender + descender;
+
+   lineHeight = state && state->font_size > 0.0 ? state->font_size : total;
+   scale      = total > 0.0 ? lineHeight / total : 1.0;
+
+   return( CGTextMetricsMake( ascender * scale,
+                              descender * scale,
+                              lineHeight));
 }
 
 
 static void   *_getFontHandle( void *ctx, int font)
 {
-   struct mulle_cairo_state   *state;
    struct mulle_cairo_font    *entry;
 
    (void) ctx;
-   state = _state( CR);
-   entry = _find_font_by_id( state, font);
+   entry = _find_font_by_id( _font_state(), font);
 #if defined( CAIRO_HAS_FT_FONT)
    if( entry && entry->ft_face)
       return( entry->ft_face);
 #endif
    return( entry);
+}
+
+
+static void   _traceComment( void *ctx, char *comment)
+{
+   (void) ctx;
+   (void) comment;
 }
 
 
@@ -3286,6 +3933,7 @@ static void *   _createFramebuffer( void *ctx, int w, int h, int imageFlags)
    fb->width = w;
    fb->height = h;
    fb->image_flags = imageFlags;
+   fb->image_id = CGTextureIDInvalid;
    fb->next = state->framebuffers;
    state->framebuffers = fb;
    return( fb);
@@ -3318,6 +3966,9 @@ static void   _deleteFramebuffer( void *ctx, void *fb)
       prev->next = p->next;
    else
       state->framebuffers = p->next;
+
+   if( p->image_id != CGTextureIDInvalid)
+      _delete_image( state, p->image_id);
 
    if( p->cr)
       cairo_destroy( p->cr);
@@ -3354,9 +4005,27 @@ static void   _bindDrawFramebuffer( void *ctx, void *fb)
 
 static int   _framebufferTextureID( void *ctx, void *fb)
 {
+   struct mulle_cairo_state        *state;
+   struct mulle_cairo_framebuffer  *entry;
+
    (void) ctx;
-   (void) fb;
-   return( -1);
+
+   if( ! fb)
+      return( CGTextureIDInvalid);
+
+   state = _state( ROOTCR);
+   entry = _find_framebuffer( state, fb);
+   if( ! entry || ! entry->surface)
+      return( CGTextureIDInvalid);
+
+   if( entry->image_id == CGTextureIDInvalid)
+   {
+      cairo_surface_reference( entry->surface);
+      entry->image_id = _register_image( state, entry->surface, entry->image_flags);
+      if( entry->image_id == CGTextureIDInvalid)
+         cairo_surface_destroy( entry->surface);
+   }
+   return( (int) entry->image_id);
 }
 
 //
@@ -3364,7 +4033,9 @@ static int   _framebufferTextureID( void *ctx, void *fb)
 // This will be populated with all function pointers
 //
 
-CGFunctionTable CGCairoFunctionTable = {
+MULLE_CG_CAIRO_GLOBAL_VAR
+CGFunctionTable   CGCairoFunctionTable =
+{
    .beginFrame   = _beginFrame,
    .cancelFrame  = _cancelFrame,
    .endFrame     = _endFrame,
@@ -3414,6 +4085,8 @@ CGFunctionTable CGCairoFunctionTable = {
    .scissor           = _scissor,
    .intersectScissor  = _intersectScissor,
    .resetScissor      = _resetScissor,
+   .clip              = _clip,
+   .resetClip         = _resetClip,
 
    .fillColor         = _fillColor,
    .strokeColor       = _strokeColor,
@@ -3433,6 +4106,18 @@ CGFunctionTable CGCairoFunctionTable = {
    .setStrokeRadialGradient = _setStrokeRadialGradient,
    .setFillImagePattern     = _setFillImagePattern,
    .setStrokeImagePattern   = _setStrokeImagePattern,
+
+   .trace                   = _trace,
+   .traceComment            = _traceComment
+};
+
+
+MULLE_CG_CAIRO_GLOBAL_VAR
+CGFontFunctionTable   CGCairoFontFunctionTable =
+{
+   .save                    = _save,
+   .restore                 = _restore,
+   .reset                   = _reset,
 
    .createFont              = _createFont,
    .createFontMem           = _createFontMem,
@@ -3462,10 +4147,11 @@ CGFunctionTable CGCairoFunctionTable = {
    .textBreakLines          = _textBreakLines,
    .textMetrics             = _textMetrics,
    .getFontHandle           = _getFontHandle,
-   .trace                   = _trace
+   // .attributedText is not implemented by the Cairo backend yet
 };
 
 
+MULLE_CG_CAIRO_GLOBAL_VAR
 CGBackendFunctionTable   CGCairoBackendFunctionTable =
 {
    .createFramebuffer    = _createFramebuffer,

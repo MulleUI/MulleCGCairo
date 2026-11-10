@@ -24,16 +24,16 @@ int main( int argc, char *argv[])
    surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 200, 120);
    cr = cairo_create( surface);
 
-   if( ! CGCairoFunctionTable.textGlyphPositions ||
-       ! CGCairoFunctionTable.textBreakLines ||
-       ! CGCairoFunctionTable.fontSize)
+   if( ! CGCairoFontFunctionTable.textGlyphPositions ||
+       ! CGCairoFontFunctionTable.textBreakLines ||
+       ! CGCairoFontFunctionTable.fontSize)
    {
       printf( "textLayout: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   CGCairoFunctionTable.fontSize( cr, 14.0);
-   n_glyphs = CGCairoFunctionTable.textGlyphPositions( cr,
+   CGCairoFontFunctionTable.fontSize( cr, 14.0);
+   n_glyphs = CGCairoFontFunctionTable.textGlyphPositions( cr,
                                                        CGPointMake( 10.0, 30.0),
                                                        text,
                                                        (size_t) -1,
@@ -56,7 +56,7 @@ int main( int argc, char *argv[])
    }
    printf( "glyphPositions: monotonic=OK\n");
 
-   n_rows = CGCairoFunctionTable.textBreakLines( cr,
+   n_rows = CGCairoFontFunctionTable.textBreakLines( cr,
                                                  text,
                                                  (size_t) -1,
                                                  36.0,

@@ -24,20 +24,20 @@ int main( int argc, char *argv[])
    surface = cairo_image_surface_create( CAIRO_FORMAT_ARGB32, 240, 140);
    cr = cairo_create( surface);
 
-   if( ! CGCairoFunctionTable.createFont ||
-       ! CGCairoFunctionTable.findFont ||
-       ! CGCairoFunctionTable.fontFaceId ||
-       ! CGCairoFunctionTable.getFontHandle)
+   if( ! CGCairoFontFunctionTable.createFont ||
+       ! CGCairoFontFunctionTable.findFont ||
+       ! CGCairoFontFunctionTable.fontFaceId ||
+       ! CGCairoFontFunctionTable.getFontHandle)
    {
       printf( "fontRegistry: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   sans_id = CGCairoFunctionTable.createFont( cr, "Sans", "unused");
-   serif_id = CGCairoFunctionTable.createFontMem( cr, "Serif", text, sizeof( text), 0);
-   found_id = CGCairoFunctionTable.findFont( cr, "Sans");
-   CGCairoFunctionTable.fontFaceId( cr, sans_id);
-   handle = CGCairoFunctionTable.getFontHandle( cr, sans_id);
+   sans_id = CGCairoFontFunctionTable.createFont( cr, "Sans", "unused");
+   serif_id = CGCairoFontFunctionTable.createFontMem( cr, "Serif", text, sizeof( text), 0);
+   found_id = CGCairoFontFunctionTable.findFont( cr, "Sans");
+   CGCairoFontFunctionTable.fontFaceId( cr, sans_id);
+   handle = CGCairoFontFunctionTable.getFontHandle( cr, sans_id);
 
    if( sans_id == CGFontIDInvalid || serif_id == CGFontIDInvalid || found_id != sans_id || ! handle)
    {
@@ -46,17 +46,17 @@ int main( int argc, char *argv[])
    }
    printf( "fontRegistry: OK\n");
 
-   if( ! CGCairoFunctionTable.textBox || ! CGCairoFunctionTable.textBoxBounds)
+   if( ! CGCairoFontFunctionTable.textBox || ! CGCairoFontFunctionTable.textBoxBounds)
    {
       printf( "textBox: NOT IMPLEMENTED\n");
       return( 1);
    }
 
-   CGCairoFunctionTable.fontSize( cr, 14.0);
-   CGCairoFunctionTable.textLineHeight( cr, 1.2);
-   CGCairoFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
-   CGCairoFunctionTable.textBox( cr, CGPointMake( 10.0, 30.0), 55.0, text, (size_t) -1);
-   CGCairoFunctionTable.textBoxBounds( cr,
+   CGCairoFontFunctionTable.fontSize( cr, 14.0);
+   CGCairoFontFunctionTable.textLineHeight( cr, 1.2);
+   CGCairoFontFunctionTable.textColor( cr, CGColorMake( 1.0, 1.0, 1.0, 1.0));
+   CGCairoFontFunctionTable.textBox( cr, CGPointMake( 10.0, 30.0), 55.0, text, (size_t) -1);
+   CGCairoFontFunctionTable.textBoxBounds( cr,
                                        CGPointMake( 10.0, 30.0),
                                        text,
                                        (size_t) -1,

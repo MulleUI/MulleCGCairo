@@ -19,8 +19,18 @@ if( NOT LIBRARY_NAME)
    set( LIBRARY_NAME "${PROJECT_NAME}")
 endif()
 
+if( NOT MULLE_SDE_REFLECT_DIR)
+   set( MULLE_SDE_REFLECT_DIR "reflect")
+endif()
+
+if( "$ENV{PROJECT_SOURCE_DIR}" STREQUAL "")
+   set( MULLE_SDE_REFLECT_SOURCE_DIR "src/${MULLE_SDE_REFLECT_DIR}")
+else()
+   set( MULLE_SDE_REFLECT_SOURCE_DIR "$ENV{PROJECT_SOURCE_DIR}/${MULLE_SDE_REFLECT_DIR}")
+endif()
+
 if( NOT OBJC_DEPS_INC)
-   set( OBJC_DEPS_INC "${CMAKE_CURRENT_SOURCE_DIR}/src/reflect/objc-deps.inc")
+   set( OBJC_DEPS_INC "${CMAKE_CURRENT_SOURCE_DIR}/${MULLE_SDE_REFLECT_SOURCE_DIR}/objc-deps.inc")
 endif()
 
 #
@@ -35,7 +45,7 @@ if( LINK_PHASE)
 endif()
 
 
-if( CREATE_OBJC_DEPS_INC)
+if( CREATE_OBJC_DEPS_INC AND MULLE_REFLECT)
    include( StringCase)
 
    if( NOT LIBRARY_IDENTIFIER)
@@ -67,11 +77,11 @@ if( CREATE_OBJC_DEPS_INC)
 #   )
    message( STATUS "OBJC_DEPS_INC is \"${OBJC_DEPS_INC}\"")
 
-   if( INHERITED_OBJC_DEPSS)
-     list( REMOVE_DUPLICATES INHERITED_OBJC_DEPSS)
+   if( INHERITED_OBJC_DEPS)
+     list( REMOVE_DUPLICATES INHERITED_OBJC_DEPS)
    endif()
 
-   message( STATUS "INHERITED_OBJC_DEPSS is \"${INHERITED_OBJC_DEPSS}\"")
+   message( STATUS "INHERITED_OBJC_DEPS is \"${INHERITED_OBJC_DEPS}\"")
 
 
    # The preferred way:
@@ -135,7 +145,7 @@ if( CREATE_OBJC_DEPS_INC)
                  -c "${CMAKE_BUILD_TYPE}"
                  -o "${OBJC_DEPS_INC}"
                  ${OBJC_DEPS_LIBRARY}
-                 ${INHERITED_OBJC_DEPSS}
+                 ${INHERITED_OBJC_DEPS}
       DEPENDS ${OBJC_DEPS_LIBRARY}
               ${ALL_LOAD_DEPENDENCY_LIBRARIES}
       COMMENT "Create: ${OBJC_DEPS_INC}"

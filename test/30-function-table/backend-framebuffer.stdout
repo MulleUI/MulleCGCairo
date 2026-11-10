@@ -1,5 +1,5 @@
 createFramebuffer: OK
-framebufferTextureID: -1
+framebufferTextureID: 1
 bindFramebuffer: OK
 defaultFramebuffer: OK
 deleteFramebuffer: OK

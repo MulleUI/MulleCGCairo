@@ -11,8 +11,13 @@ endif()
 # contents selected with patternfile ??-source--sources
 #
 set( SOURCES
-src/MulleCGCairo.m
-src/cairo-specific/CGFunctionTable+cairo.m
+src/CGCairoBitmapContext.m
+src/CGCairoContext.m
+src/CGCairoTarget.m
+src/CGContext+cairo.m
+src/CGFramebuffer+cairo.m
+src/CGFunctionTable+cairo.m
+src/CGLayoutContext+CGFont+cairo.m
 )
 
 #
