@@ -1,0 +1,5 @@
+canvas origin draw: OK
+canvas origin screenshot: OK
+offset draw: OK
+canvas anchored read: OK
+offset screenshot: OK

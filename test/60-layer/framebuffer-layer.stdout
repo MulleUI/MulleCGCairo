@@ -1,0 +1,5 @@
+renderInContext: OK
+clearFramebuffer: OK
+layer screenshot: OK 16x16
+screenshot is a copy: OK
+canvas sized screenshot: OK 12x10

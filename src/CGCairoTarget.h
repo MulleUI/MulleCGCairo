@@ -1,0 +1,78 @@
+//
+// CGCairoTarget.h
+// MulleCGCairo
+//
+// A Cairo image surface backed by a CGBitmap. This is the headless side of
+// the Cairo backend: it owns pixels, but knows nothing about windows, GL,
+// Wayland, or presentation.
+//
+#import "import.h"
+
+typedef struct _cairo           cairo_t;
+typedef struct _cairo_surface   cairo_surface_t;
+
+
+struct CGCairoTarget
+{
+   struct CGBitmap        bitmap;
+   cairo_surface_t       *surface;
+   cairo_t               *context;
+};
+
+
+//
+// The bitmap is in `CGBitmapEncodingNativeARGB32`, which is exactly the
+// premultiplied native-endian layout Cairo's CAIRO_FORMAT_ARGB32 uses.
+//
+MULLE_CG_CAIRO_GLOBAL
+int   CGCairoTargetInit( struct CGCairoTarget *target,
+                         struct CGPixelSize size,
+                         struct mulle_allocator *allocator);
+
+MULLE_CG_CAIRO_GLOBAL
+void  CGCairoTargetDone( struct CGCairoTarget *target);
+
+MULLE_CG_CAIRO_GLOBAL
+void  CGCairoTargetFlush( struct CGCairoTarget *target);
+
+//
+// Write the target through CGBitmapWriteToPNGFile, so the PNG path exercises
+// the encoding-aware unpremultiply/channel-order conversion.
+//
+MULLE_CG_CAIRO_GLOBAL
+int   CGCairoTargetWritePNGFile( struct CGCairoTarget *target,
+                                 char *filename);
+
+//
+// Read a clipped rectangle of the target as straight, top-down RGBA bytes.
+// The returned bitmap belongs to the caller and must be released with
+// CGBitmapDone. Bitmap types other than CGFramebufferRGBABytes, or a rect
+// entirely outside the target, return CGBitmapNull.
+//
+MULLE_CG_CAIRO_GLOBAL
+struct CGBitmap
+   CGCairoTargetReadFramebufferBitmap( struct CGCairoTarget *target,
+                                       struct CGPixelSize targetSize,
+                                       CGPixelRect rect,
+                                       CGFramebufferBitmapType type,
+                                       struct mulle_allocator *allocator);
+
+static inline int
+   CGCairoTargetIsNull( struct CGCairoTarget *target)
+{
+   return( ! target || ! target->context || CGBitmapIsNull( target->bitmap));
+}
+
+
+static inline struct CGBitmap
+   CGCairoTargetGetBitmap( struct CGCairoTarget *target)
+{
+   return( target ? target->bitmap : CGBitmapNull);
+}
+
+
+static inline cairo_t *
+   CGCairoTargetGetCairoContext( struct CGCairoTarget *target)
+{
+   return( target ? target->context : NULL);
+}

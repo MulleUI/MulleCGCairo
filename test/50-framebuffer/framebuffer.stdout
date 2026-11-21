@@ -1,0 +1,4 @@
+draw: OK
+clear default: OK
+clear color: OK
+framebufferBitmap: OK 16x16

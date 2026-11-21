@@ -1,0 +1,29 @@
+{
+  "lspServers": {
+    "mulle-clangd": {
+      "command": "/opt/mulle-clang-project/latest/bin/mulle-clangd",
+      "args": [
+        "--background-index",
+        "--compile-commands-dir=/home/nat/.mulle/var/cache/sde/MulleCGCairo-590258008932/kitchen/Debug"
+      ],
+      "fileExtensions": {
+        ".c": "c",
+        ".m": "objc",
+        ".h": "objc",
+        ".aam": "objc",
+        ".nm": "objc",
+        ".nh": "objc"
+      }
+    },
+    "bash": {
+      "command": "/home/nat/.nvm/versions/node/v24.12.0/bin/bash-language-server",
+      "args": [
+        "start"
+      ],
+      "fileExtensions": {
+        ".sh": "shellscript",
+        ".bash": "shellscript"
+      }
+    }
+  }
+}
