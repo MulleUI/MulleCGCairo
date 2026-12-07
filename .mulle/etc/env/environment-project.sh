@@ -47,3 +47,21 @@ export PROJECT_EXTENSIONS="m:aam"
 export TEST_CFLAGS="-I/usr/include/cairo -I/usr/include/libpng16 -I/usr/include/freetype2 -I/usr/include/pixman-1 "
 
 
+#
+#
+#
+export TEST_PROJECT_URL="/home/src/srcO/MulleUI"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="git"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG=""
+
+

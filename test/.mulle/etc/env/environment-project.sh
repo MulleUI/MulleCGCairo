@@ -47,3 +47,21 @@ export MULLE_SDE_CRAFT_TARGET="craftorder"
 export MULLE_SDE_TEST_INCLUDE_H_EXCLUDE="pngconf.h pnglibconf.h zconf.h"
 
 
+#
+#
+#
+export TEST_PROJECT_URL="https://github.com/MulleUI/MulleCGCairo/archive/latest.tar.gz"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="tar"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG="latest"
+
+

@@ -63,7 +63,7 @@ target_compile_options( "${LIBRARY_COMPILE_TARGET}" PUBLIC)
 
 # use LIBRARY_LINK_TARGET for linker options
 if( LINK_PHASE)
-   target_link_libraries( "${LIBRARY_LINK_TARGET}" ${CAIRO_LIBRARIES})
+   target_link_libraries( "${LIBRARY_LINK_TARGET}" PRIVATE ${CAIRO_LIBRARIES})
    target_link_options( "${LIBRARY_LINK_TARGET}" PUBLIC)
 endif()
 
