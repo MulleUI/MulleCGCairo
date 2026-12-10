@@ -37,6 +37,20 @@ src/generic/include-private.h
 )
 
 #
+# contents selected with patternfile ??-header--project-only-headers
+#
+set( PROJECT_ONLY_HEADERS
+../src/_NotoEmoji-VariableFont_wght.ttf.inc
+../src/_NotoSans-Bold.ttf.inc
+../src/_NotoSans-Italic-VariableFont_wdth,wght.ttf.inc
+../src/_NotoSansMono-Regular.ttf.inc
+../src/_NotoSansSymbols2-Regular.ttf.inc
+../src/_NotoSansSymbols-VariableFont_wght.ttf.inc
+../src/_NotoSans-VariableFont_wdth,wght.ttf.inc
+../src/_entypo.ttf.inc
+)
+
+#
 # contents selected with patternfile ??-header--public-generated-headers
 #
 set( PUBLIC_GENERATED_HEADERS
@@ -63,6 +77,7 @@ src/generic/include.h
 #
 set( PUBLIC_HEADERS
 ../src/CGCairoBitmapContext.h
+../src/CGCairoContext.h
 ../src/CGCairoTarget.h
 ../src/CGContext+cairo.h
 ../src/CGFunctionTable+cairo.h

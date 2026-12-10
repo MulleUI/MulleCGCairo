@@ -48,3 +48,42 @@ else()
       message( SEND_ERROR "CAIRO_LIBRARY was not found in cairo")
    endif()
 endif()
+
+
+#
+# Generated from sourcetree: C4153866-A16F-4576-8197-C2B9E3846EB1;freetype;no-build,no-cmake-inherit,no-delete,no-dependency,no-fs,no-header,no-import,no-public,no-share,no-update;
+# Disable with : `mulle-sourcetree mark freetype `
+# Disable for this platform: `mulle-sourcetree mark freetype no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark freetype no-cmake-sdk-<name>`
+#
+if( COLLECT_ALL_LOAD_OS_SPECIFIC_LIBRARIES_AS_NAMES)
+   list( APPEND ALL_LOAD_OS_SPECIFIC_LIBRARIES "freetype")
+else()
+   if( NOT FREETYPE_LIBRARY)
+      foreach( _TMP_FREETYPE_LIBRARY_TARGET freetype)
+         if( TARGET ${_TMP_FREETYPE_LIBRARY_TARGET})
+            set( FREETYPE_LIBRARY ${_TMP_FREETYPE_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT FREETYPE_LIBRARY)
+         find_library( FREETYPE_LIBRARY NAMES
+            freetype
+         )
+      endif()
+      message( STATUS "FREETYPE_LIBRARY is ${FREETYPE_LIBRARY}")
+   endif()
+   if( FREETYPE_LIBRARY)
+         #
+         # Add FREETYPE_LIBRARY to ALL_LOAD_OS_SPECIFIC_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark freetype no-cmake-add`
+         #
+         if( NOT ${FREETYPE_LIBRARY} IN_LIST ALL_LOAD_OS_SPECIFIC_LIBRARIES)
+            list( APPEND ALL_LOAD_OS_SPECIFIC_LIBRARIES ${FREETYPE_LIBRARY})
+         endif()
+         # intentionally left blank
+   else()
+      # Disable with: `mulle-sourcetree mark freetype no-require-link`
+      message( SEND_ERROR "FREETYPE_LIBRARY was not found in freetype")
+   endif()
+endif()

@@ -14,6 +14,7 @@
 
 
 #import "CGCairoBitmapContext.h"
+#import "CGCairoContext.h"
 #import "CGCairoTarget.h"
 #import "CGContext+cairo.h"
 #import "CGFunctionTable+cairo.h"

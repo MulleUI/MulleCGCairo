@@ -12,9 +12,12 @@ endif()
 #
 set( SOURCES
 ../src/CGCairoBitmapContext.m
+../src/CGCairoContext.m
 ../src/CGCairoTarget.m
 ../src/CGContext+cairo.m
+../src/CGFramebuffer+cairo.m
 ../src/CGFunctionTable+cairo.m
+../src/CGLayoutContext+CGFont+cairo.m
 src/main-cairo-bitmap.m
 src/main-cairo-headless.m
 src/main-demo1.m
