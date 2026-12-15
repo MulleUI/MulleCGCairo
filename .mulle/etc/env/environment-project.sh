@@ -50,7 +50,7 @@ export TEST_CFLAGS="-I/usr/include/cairo -I/usr/include/libpng16 -I/usr/include/
 #
 #
 #
-export TEST_PROJECT_URL="/home/src/srcO/MulleUI"
+export TEST_PROJECT_URL="/home/src/release/mulle-objc-0.40/MulleUI"
 
 
 #
