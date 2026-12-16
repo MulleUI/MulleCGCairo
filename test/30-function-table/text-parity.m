@@ -3,6 +3,7 @@
 #include <MulleCG/CGTypes.h>
 #include <MulleUIBase/UITextTypes.h>
 #include <cairo/cairo.h>
+#include <fontconfig/fontconfig.h>
 #include <stdio.h>
 
 extern CGFunctionTable   CGCairoFunctionTable;
@@ -95,6 +96,11 @@ int main( int argc, char *argv[])
    printf( "clearType: toggled\n");
    cairo_destroy( cr);
    cairo_surface_destroy( surface);
+
+   /* cairo's toy font API and fontconfig behind it keep process-wide caches.
+      Release them so a leak check only reports memory owned by this test. */
+   cairo_debug_reset_static_data();
+   FcFini();
    printf( "Text parity operations work!\n");
    return( 0);
 }
