@@ -38,15 +38,12 @@ link_libraries( ${FREETYPE_LIBRARIES})
 # refreshed.
 find_library( MULLE_FOUNDATION_STARTUP_LIBRARY NAMES MulleFoundation-startup
    PATHS "${DEPENDENCY_DIR}/Debug/lib"
-         "/home/nat/.mulle/var/cache/sde/mulle-pq-15c30c02/dependency/Debug/lib"
    NO_DEFAULT_PATH)
 find_library( MULLE_FOUNDATION_LIBRARY NAMES MulleFoundation
    PATHS "${DEPENDENCY_DIR}/Debug/lib"
-         "/home/nat/.mulle/var/cache/sde/mulle-pq-15c30c02/dependency/Debug/lib"
    NO_DEFAULT_PATH)
 find_library( MULLE_FOUNDATION_BASE_LIBRARY NAMES MulleFoundationBase
    PATHS "${DEPENDENCY_DIR}/Debug/lib"
-         "/home/nat/.mulle/var/cache/sde/mulle-pq-15c30c02/dependency/Debug/lib"
    NO_DEFAULT_PATH)
 
 include( IDESupport OPTIONAL)

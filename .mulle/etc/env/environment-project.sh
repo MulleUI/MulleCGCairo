@@ -50,18 +50,18 @@ export TEST_CFLAGS="-I/usr/include/cairo -I/usr/include/libpng16 -I/usr/include/
 #
 #
 #
-export TEST_PROJECT_URL="/home/src/release/mulle-objc-0.40/MulleUI"
+export TEST_PROJECT_URL="https://github.com/MulleUI/MulleCGCairo/archive/latest.tar.gz"
 
 
 #
 #
 #
-export TEST_PROJECT_NODETYPE="git"
+export TEST_PROJECT_NODETYPE="tar"
 
 
 #
 #
 #
-export TEST_PROJECT_TAG=""
+export TEST_PROJECT_TAG="latest"
 
 
